@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Mattodev.Lifetime;
+namespace Kitbox.Lifetime;
 
 public enum LTInterpreterState { Idle, Executing, ExitSuccess, ExitFail, ParsingIf, ParsingFunc, BreakpointHit }
 public partial class LTInterpreter {
@@ -11,8 +11,8 @@ public partial class LTInterpreter {
 		if (container.interpreterState == LTInterpreterState.BreakpointHit)
 			container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count-1);
 		container.interpreterStateStack.Add(LTInterpreterState.Executing);
-		if (!nested) container.nestedFuncExitedFine = true;
 		var s = (skipMinification ? source : MinifyCode(source)).Select((l, i) => (l, i)).ToArray();
+		container.stackTrace.Add(new(fileName, "# this line should not be visible", -2));
 		Stopwatch? sw = null;
 		if (DebugMode) sw = Stopwatch.StartNew();
 		foreach ((string line, int i) in s) {
@@ -24,6 +24,9 @@ public partial class LTInterpreter {
 				Console.WriteLine($"Exec: STATE: {container.interpreterState}");
 				Console.WriteLine("Exec: Scanning for breakpoints...");
 			}
+
+			container.stackTrace[^1].LineContent = line;
+			container.stackTrace[^1].LineNumber = i;
 
 			// todo: optimize
 			var applicableBpsEnum = container.Breakpoints.Where(b => b.fileName == fileName && b.lineNum == i+1);
@@ -273,10 +276,9 @@ public partial class LTInterpreter {
 	}
 
 	public static void LogError(LTError error, ref LTRuntimeContainer container) {
-		string msg =
-			$"ERROR!! {error.Message}\n" +
-			$"Occured in: {error.File}\n" +
-			$"{error.Line.Number}:\t{error.Line.Content}\n";
+		string msg = $"ERROR!! {error.Message}\nStack trace:\n";
+		foreach (var entry in error.StackTrace)
+			msg += $"In: {entry.File}\n{entry.LineNumber+1}:\t{entry.LineContent}\n";
 		container.Output += msg;
 		container.ErrOutputHandler(msg);
 	}
@@ -292,14 +294,17 @@ public partial class LTInterpreter {
 	}
 	// RETURNS true if the error IS caught, false if it ISN'T
 	public static bool ThrowError(LTError e, ref LTRuntimeContainer container, string fileName, ref Stopwatch? sw, bool forceThrow = false) {
+		e.StackTrace = container.stackTrace;
 		if (container.tryingForError && !forceThrow) {
 			container.caughtError = e;
 			if (DebugMode)
-				Console.WriteLine($"ThrowError: Caught error! {e.File}:{e.Line.Number} | {e.Line.Content} # {e.Message}");
+			{
+				var stLast = e.StackTrace.Last();
+				Console.WriteLine($"ThrowError: Caught error! {stLast.File}:{stLast.LineNumber} | {stLast.LineContent} # {e.Message}");
+			}
 			return true;
 		}
-		if (!container.nestedFuncExitedFine) LogError(e, ref container);
-		container.nestedFuncExitedFine = false;
+		LogError(e, ref container);
 		if (!container.IgnoreErrs || forceThrow) return swStop(ref sw, fileName, ref container);
 		return true;
 	}
@@ -316,7 +321,6 @@ public partial class LTInterpreter {
 			if (f == null) return new($"Invalid function identifier: {id}", file, line, lineNum);
 
 			var e = ExecFunc(f, args, file, line, lineNum, ref container);
-			container.nestedFuncExitedFine = e == null;
 			return e;
 		}
 		string[] s2 = s1[0].Split("->");
@@ -332,11 +336,9 @@ public partial class LTInterpreter {
 				func = GetFunc(ns, funcClass, funcName, container.DFuncs, container.IFuncs);
 				if (func != null) {
 					var e = ExecFunc(func, args, file, line, lineNum, ref container);
-					container.nestedFuncExitedFine = e == null;
 					return e;
 				}
 			}
-			container.nestedFuncExitedFine = func == null;
 			if (func == null) return new($"Function not found: {id}", file, line, lineNum);
 		}
 
@@ -347,10 +349,8 @@ public partial class LTInterpreter {
 		func = GetFunc(funcNamespace, funcClass, funcName, container.DFuncs, container.IFuncs);
 		if (func != null) {
 			var e = ExecFunc(func, args, file, line, lineNum, ref container);
-			container.nestedFuncExitedFine = e == null;
 			return e;
 		}
-		container.nestedFuncExitedFine = false;
 		return new($"Function not found: {id}", file, line, lineNum);
 	}
 	public static LTError? ExecFunc(ILifetimeFunc func, string[] args, string file, string line, int lineNum, ref LTRuntimeContainer container) {
@@ -365,7 +365,7 @@ public partial class LTInterpreter {
 
 		var (v, e2) = func.Call(ref container, new(args2));
 		container.LastReturnedValue = v;
-		return e2 != null ? new(e2, file, line, lineNum) : null;
+		return e2;
 	}
 	public static (List<LTVar> Vars, LTError? Error) ParseFuncArgs(string[] args, string file, string line, int lineNum, ref LTRuntimeContainer container) {
 		List<LTVar> parsed = [];

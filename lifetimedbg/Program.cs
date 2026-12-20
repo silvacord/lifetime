@@ -1,4 +1,4 @@
-namespace Mattodev.Lifetime.CmdLineDebugger;
+namespace Kitbox.Lifetime.CmdLineDebugger;
 
 class Program {
 	static bool running = true, debugActive = false;

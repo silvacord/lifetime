@@ -1,8 +1,8 @@
 using System.Numerics;
 
-namespace Mattodev.Lifetime;
+namespace Kitbox.Lifetime;
 
-public delegate (LTVar?, string?) LTFuncBase(ref LTRuntimeContainer runtimeContainer, LTVarCollection funcParams);
+public delegate (LTVar?, LTError?) LTFuncBase(ref LTRuntimeContainer runtimeContainer, LTVarCollection funcParams);
 
 public interface ILifetimeFunc : ILifetimeVar {
 	public int AcceptsArgs { get; }
@@ -29,8 +29,8 @@ public class LTInternalFunc(
 	public Action? OnValueSet { get; set; } = null;
 	public LTFuncBase? Call { get; init; } = executedFunction;
 
-	public (LTVar?, string?) CallSafe(ref LTRuntimeContainer runtimeContainer, LTVarCollection funcParams) {
-		if (Call == null) return (null, "Executed function is internally null");
+	public (LTVar?, LTError?) CallSafe(ref LTRuntimeContainer runtimeContainer, LTVarCollection funcParams) {
+		if (Call == null) return (null, new("Executed function is internally null"));
 		return Call(ref runtimeContainer, funcParams);
 	}
 

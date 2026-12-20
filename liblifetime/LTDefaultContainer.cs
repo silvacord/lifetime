@@ -1,33 +1,33 @@
-namespace Mattodev.Lifetime;
+namespace Kitbox.Lifetime;
 public partial class LTInterpreter {
 	private class _ {
-		internal static (LTVar?, string?) sys_io_print(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_io_print(ref LTRuntimeContainer c, LTVarCollection a) {
 			foreach (var v in a.Values) LogMsg(v.AsStr(), ref c);
 			return (null, null);
 		}
-		internal static (LTVar?, string?) sys_io_print_line(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_io_print_line(ref LTRuntimeContainer c, LTVarCollection a) {
 			foreach (var v in a.Values) LogMsg(v.AsStr(), ref c, true);
 			return (null, null);
 		}
-		internal static (LTVar?, string?) sys_io_read_line(ref LTRuntimeContainer c, LTVarCollection a)
+		internal static (LTVar?, LTError?) sys_io_read_line(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleMut(LTVarType.str, "_answer", c.InputHandler(a[0].AsStr()), "sys", "io"), null);
 
-		internal static (LTVar?, string?) sys_tools_is_null(ref LTRuntimeContainer c, LTVarCollection a)
+		internal static (LTVar?, LTError?) sys_tools_is_null(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleConst(LTVarType.boolean, "_ret", a[0].IsNull, "sys", "tools"), null);
-		internal static (LTVar?, string?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) // why is this unimplemented
+		internal static (LTVar?, LTError?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) // why is this unimplemented
 			=> (LTVar.SimpleMut(LTVarType.obj, "_arr", [], "sys", "tools"), null);
 		
-		internal static (LTVar?, string?) sys_dev_bindns(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_dev_bindns(ref LTRuntimeContainer c, LTVarCollection a) {
 			c.bindedNamespaces.Add(a[0].AsStr());
 			return (null, null);
 		}
-		internal static (LTVar?, string?) sys_dev_unbindns(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_dev_unbindns(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.bindedNamespaces.Contains(a[0].AsStr()))
 				c.bindedNamespaces.Remove(a[0].AsStr());
 			return (null, null);
 		}
 
-		internal static (LTVar?, string?) Isys_fl_open(ref LTRuntimeContainer c, LTVarCollection a, FileAccess access) {
+		internal static (LTVar?, LTError?) Isys_fl_open(ref LTRuntimeContainer c, LTVarCollection a, FileAccess access) {
 			string? name = a[0].AsStr();
 			if (name is null)
 				return (null, "File name is null");
@@ -38,10 +38,10 @@ public partial class LTInterpreter {
 			return (LTVar.SimpleConst(LTVarType.i32, "_handleinx", c.Handles.Count-1, "sys", "fl"), null);
 		}
 
-		internal static (LTVar?, string?) sys_fl_open_r(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.Read);
-		internal static (LTVar?, string?) sys_fl_open_w(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.Write);
-		internal static (LTVar?, string?) sys_fl_open_rw(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.ReadWrite);
-		internal static (LTVar?, string?) sys_fl_close(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_fl_open_r(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.Read);
+		internal static (LTVar?, LTError?) sys_fl_open_w(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.Write);
+		internal static (LTVar?, LTError?) sys_fl_open_rw(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.ReadWrite);
+		internal static (LTVar?, LTError?) sys_fl_close(ref LTRuntimeContainer c, LTVarCollection a) {
 			int handleInx = (int)a[0].AsInt(); // not scary anymore (although maybe cuz it can be null)
 			if (handleInx >= c.Handles.Count)
 				return (null, $"Invalid handle index: {handleInx} (>= {c.Handles.Count} handles in container)");
@@ -52,7 +52,7 @@ public partial class LTInterpreter {
 			c.Handles[handleInx] = null;
 			return (null, null);
 		}
-		internal static (LTVar?, string?) sys_fl_read_as_str(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_fl_read_as_str(ref LTRuntimeContainer c, LTVarCollection a) {
 			int handleInx = (int)a[0].AsInt();
 			if (handleInx >= c.Handles.Count)
 				return (null, $"Invalid handle index: {handleInx} (>= {c.Handles.Count} handles in container)");
@@ -73,7 +73,7 @@ public partial class LTInterpreter {
 
 			return (LTVar.SimpleConst(LTVarType.str, "_filecontent", content, "sys", "fl"), null);
 		}
-		internal static (LTVar?, string?) sys_fl_enum_dir(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_fl_enum_dir(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (!Directory.Exists(a[0].AsStr()))
 				return (null, $"Directory '{a[0].AsStr()}' does not exist");
 
@@ -82,27 +82,27 @@ public partial class LTInterpreter {
 			), "sys", "fl"), null);
 		}
 		
-		internal static (LTVar?, string?) sys_test_ret_true(ref LTRuntimeContainer c, LTVarCollection a)
+		internal static (LTVar?, LTError?) sys_test_ret_true(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", true, "sys", "test"), null);
-		internal static (LTVar?, string?) sys_test_ret_false(ref LTRuntimeContainer c, LTVarCollection a)
+		internal static (LTVar?, LTError?) sys_test_ret_false(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", false, "sys", "test"), null);
-		internal static (LTVar?, string?) sys_test_print_line_arr(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_test_print_line_arr(ref LTRuntimeContainer c, LTVarCollection a) {
 			foreach (var v in a[0].AsStr().Split('\x1')) LogMsg(v, ref c, true);
 			return (null, null);
 		}
 
-		internal static (LTVar?, string?) sys_rt_lt_ver(ref LTRuntimeContainer c, LTVarCollection a)
+		internal static (LTVar?, LTError?) sys_rt_lt_ver(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleConst(LTVarType.str, "_ver", LTInfo.Version, "sys", "rt"), null);
 		
-		internal static (LTVar?, string?) sys_error_get_message(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_error_get_message(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
 			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Message, "sys", "error"), null);
 		}
-		internal static (LTVar?, string?) sys_error_get_line_num(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_error_get_line_num(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
 			return (LTVar.SimpleConst(LTVarType.i32, "_msg", c.caughtError.Line.Number, "sys", "error"), null);
 		}
-		internal static (LTVar?, string?) sys_error_get_line_content(ref LTRuntimeContainer c, LTVarCollection a) {
+		internal static (LTVar?, LTError?) sys_error_get_line_content(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
 			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Line.Content, "sys", "error"), null);
 		}

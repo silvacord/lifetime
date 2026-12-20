@@ -1,7 +1,7 @@
 ﻿using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Mattodev.Lifetime;
+namespace Kitbox.Lifetime;
 
 public class LTVarCollection : IDictionary<string, LTVar>, IList<LTVar> {
 	private List<LTVar> vars;

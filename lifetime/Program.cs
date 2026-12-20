@@ -1,6 +1,6 @@
 using System.Diagnostics;
 
-namespace Mattodev.Lifetime.CmdLineTool;
+namespace Kitbox.Lifetime.CmdLineTool;
 
 class Program {
 	public static int Main(string[] args) {

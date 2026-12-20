@@ -1,4 +1,6 @@
-namespace Mattodev.Lifetime;
+using System.Collections.ObjectModel;
+
+namespace Kitbox.Lifetime;
 
 public class LTRuntimeContainer : ICloneable {
 	public string Output;
@@ -8,17 +10,18 @@ public class LTRuntimeContainer : ICloneable {
 	public Dictionary<string, LTDefinedFunc> DFuncs;
 	public Dictionary<string, LTInternalFunc> IFuncs;
 	public List<FileStream?> Handles;
+	public ReadOnlyCollection<LTError.StackTraceEntry> StackTrace => stackTrace.AsReadOnly();
 	public LTVar? LastReturnedValue;
 	internal List<string> bindedNamespaces = [];
 	internal LTInterpreterState interpreterState => interpreterStateStack.Count > 0 ? interpreterStateStack[^1] : LTInterpreterState.Idle;
 	internal List<LTInterpreterState> interpreterStateStack = [LTInterpreterState.Idle];
-	internal bool nestedFuncExitedFine = true;
 	internal bool tryingForError = false;
 	internal LTError? caughtError = null;
 	internal bool ignoreErrs = false;
 	public bool IgnoreErrs { get => tryingForError || ignoreErrs; set => ignoreErrs = value; }
 	internal Dictionary<string, string> tempValuesForInterpreter = [];
-	public List<LTInterpreter.Breakpoint> Breakpoints = [];
+    internal List<LTError.StackTraceEntry> stackTrace = [];
+    public List<LTInterpreter.Breakpoint> Breakpoints = [];
 	internal int continueFromInx = 0;
 	internal string _namespace = "";
 	public string Namespace => _namespace;
@@ -28,7 +31,7 @@ public class LTRuntimeContainer : ICloneable {
 		Output = "";
 		Vars = []; DFuncs = []; IFuncs = [];
 		Handles = [];
-		InputHandler = _ => "";
+        InputHandler = _ => "";
 		OutputHandler = _ => {};
 		ErrOutputHandler = _ => {};
 	}
@@ -45,10 +48,11 @@ public class LTRuntimeContainer : ICloneable {
 	public object Clone() {
 		LTRuntimeContainer clone = (LTRuntimeContainer)MemberwiseClone();
 		clone.Vars = [..Vars];
-		clone.DFuncs = [];
-		DFuncs.ToList().ForEach(f => clone.AppendDFunc((LTDefinedFunc)f.Value.Clone()));
-		clone.IFuncs = [];
+        clone.DFuncs = [];
+        DFuncs.ToList().ForEach(f => clone.AppendDFunc((LTDefinedFunc)f.Value.Clone()));
+        clone.IFuncs = [];
 		IFuncs.ToList().ForEach(f => clone.AppendIFunc((LTInternalFunc)f.Value.Clone()));
+		clone.stackTrace = StackTrace.Select(e => e).ToList();
 		clone.tempValuesForInterpreter = tempValuesForInterpreter.ToDictionary(a => a.Key, a => a.Value);
 		return clone;
 	}

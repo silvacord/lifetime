@@ -1,7 +1,6 @@
-using System.Numerics;
 using System.Text;
 
-namespace Mattodev.Lifetime;
+namespace Kitbox.Lifetime;
 
 public enum LTVarType {
 	obj, str, boolean,
