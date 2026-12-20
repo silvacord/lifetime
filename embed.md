@@ -2,7 +2,7 @@
 
 ## Step 1: Include it in your project
 ### (Recommended) Method 1: Release DLL approach
-> **NOTE:** .NET 8.0 is recommended for Lifetime, newer versions of .NET should work but 8.0 is the minimum.
+> **NOTE:** .NET 10.0 is recommended for Lifetime, newer versions of .NET should work but 10.0 is the minimum.
 1. Download any ZIP from the version of your choice from the release tab (doesn't really matter, we just need the DLL)
 2. Extract liblifetime.dll from the ZIP into your project directory
 3. Include liblifetime.dll in your project by putting the following into your csproj file:
@@ -15,7 +15,7 @@
     ```
 
 ### Method 2: Included project approach
-> **NOTE:** The .NET 8.0 SDK is required for this method. You can also modify the csproj to use your version of the SDK, but lowering the version will require refactoring the code to work in that version of .NET.
+> **NOTE:** The .NET 10.0 SDK is required for this method. You can also modify the csproj to use your version of the SDK, but lowering the version will require refactoring the code to work in that version of .NET.
 1. Download the source code of the version of your choice from the release tab, or clone the GitHub repo
 2. Copy the liblifetime folder into your solution directory
 3. Add the project into your solution and include it in your project:
@@ -28,7 +28,7 @@
 ## Step 2: Add it into your code
 1. Include the namespace:
     ```cs
-    using Mattodev.Lifetime;
+    using Kitbox.Lifetime;
     ```
 2. Create a runtime container (an object with all of the data necessary to operate the interpreter):
     ```cs
@@ -70,22 +70,21 @@
         "greet", // function name
         "my_namespace", // namespace
         "my_class", // class
-        "obj", // return type (str - string, int32 - integer, obj - anything else)
+        LTVarType.obj, // return type
         LTVarAccess.Public, // function access, Public - accessible from everywhere, Private - accessible from only the same namespace and class
-        [("str", "name")], // argument list, pairs of ("type", "argument_name")
+        [(LTVarType.str, "name")], // argument list, pairs of (type, "argument_name")
         false, // false - checks argument count before function execution, true - doesn't check and fills missing spots with null
-        (rtContainer, argumentList) => {
+        (ref rtContainer, argumentList) => {
             // get arguments either by their index - argumentList[0] - or by their name, like this:
             LTVar nameVar = argumentList["name"];
-            // to get this variable's value, use the Value property:
-            string name = nameVar.Value;
+            // to get this variable's value, use the appropriate As*() method:
+            string? name = nameVar.AsStr();
             // to log a message to the specified rtContainer, use this function:
             LTInterpreter.LogMsg($"Hello, {name}!\n", ref rtContainer);
             // and what do we return?
             return (
                 null, // the return value, null if nothing is returned (will be converted to the Lifetime equivalent automatically)
-                null, // an error if one occured, null if all went well
-                rtContainer // and the runtime container itself
+                null // and an error if one occured, null if all went well
             );
         }
     );
@@ -104,9 +103,9 @@
         "greet", // function name
         "my_namespace", // namespace
         "my_class", // class
-        "obj", // return type (str - string, int32 - integer, obj - anything else)
+        LTVarType.obj, // return type
         LTVarAccess.Public, // function access, Public - accessible from everywhere, Private - accessible from only the same namespace and class
-        [("str", "name")], // argument list, pairs of ("type", "argument_name")
+        [(LTVarType.str, "name")], // argument list, pairs of (type, "argument_name")
         false, // false - checks argument count before function execution, true - doesn't check and fills missing spots with null
         // source code:
         [
@@ -127,7 +126,7 @@
 1. Create the variable:
     ```cs
     LTVar myVar = LTVar.SimpleMut(
-        "str", // type
+        LTVarType.str, // type
         "my_var", // name
         "Hello, world!", // value
         "my_namespace", // namespace
@@ -135,7 +134,7 @@
     );
     // for const values, use:
     LTVar myConst = LTVar.SimpleConst(
-        "str", // type
+        LTVarType.str, // type
         "my_const", // name
         "This is a constant string. It can be read, but not written to.", // value
         "my_namespace", // namespace
@@ -190,14 +189,11 @@ else {
     ```cs
     // if errorStr is null, all is ok
     // if it isn't, discard returnValue and handle the error your way
-    (LTVar? returnValue, string? errorStr) = function.Call(
+    (LTVar? returnValue, LTError? error) = function.Call(
         ref rtContainer,
         new([LTVar.SimpleMut("str", "", "John", "", "")]) // arguments
     );
     ```
-3. Bop it
-4. Twist it
-5. Pull it
 
 ## Get Lifetime variables from C#
 ```cs
