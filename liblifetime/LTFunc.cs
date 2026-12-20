@@ -34,19 +34,22 @@ public class LTInternalFunc(
 		return Call(ref runtimeContainer, funcParams);
 	}
 
-	public long? AsInt() => default;
-	public ulong? AsUInt() => default;
-	public string? AsStr() => null;
-	public byte[]? AsRaw() => null;
-	public bool? AsBool() => null;
+	public long? AsInt(int index = -1) => default;
+	public ulong? AsUInt(int index = -1) => default;
+	public string? AsStr(int index = -1) => null;
+	public bool? AsBool(int index = -1) => null;
 	public void AssignInt(long i) {}
 	public void AssignUInt(ulong u) {}
 	public void AssignStr(string s) {}
-	public void AssignRaw(byte[] v) {}
 	public void AssignBool(bool b) {}
 	public void AssignNull() {}
+	public void PushInt(long i) {}
+    public void PushUInt(ulong u) {}
+    public void PushStr(string s) {}
+    public void PushBool(bool b) {}
+    public void PopAt(int index) {}
 
-	public object Clone() => MemberwiseClone();
+    public object Clone() => MemberwiseClone();
 }
 public class LTDefinedFunc : LTInternalFunc {
 	public string[] SourceCode { get; set; }

@@ -361,7 +361,7 @@ public partial class LTInterpreter {
 			return new($"Too many args passed; passed {args2.Count}, expecting {func.AcceptsArgs}", file, line, lineNum);
 		// fill nongiven args with null: breaking change!
 		for (int i = args2.Count; i < func.AcceptsArgs; i++)
-			args2.Add(LTVar.SimpleConst(func.AcceptedArgs[i].type, "_arg" + i, [], container.Namespace, container.Class));
+            args2.Add(LTVar.SimpleBlank(func.AcceptedArgs[i].type, "_arg" + i, container.Namespace, container.Class));
 
 		var (v, e2) = func.Call(ref container, new(args2));
 		container.LastReturnedValue = v;

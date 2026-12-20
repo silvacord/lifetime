@@ -15,7 +15,7 @@ public partial class LTInterpreter {
 		internal static (LTVar?, LTError?) sys_tools_is_null(ref LTRuntimeContainer c, LTVarCollection a)
 			=> (LTVar.SimpleConst(LTVarType.boolean, "_ret", a[0].IsNull, "sys", "tools"), null);
 		internal static (LTVar?, LTError?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) // why is this unimplemented
-			=> (LTVar.SimpleMut(LTVarType.obj, "_arr", [], "sys", "tools"), null);
+			=> (LTVar.SimpleBlank(LTVarType.obj, "_arr", "sys", "tools"), null);
 		
 		internal static (LTVar?, LTError?) sys_dev_bindns(ref LTRuntimeContainer c, LTVarCollection a) {
 			c.bindedNamespaces.Add(a[0].AsStr());
