@@ -18,7 +18,6 @@ public class LTInternalFunc(
 	public string Namespace { get; set; } = funcNamespace;
 	public string Class { get; set; } = funcClass;
 	public LTVarType Type { get; set; } = returnType;
-	public string Value = "[IFunc]";
 	public bool Constant { get => true; set => throw new Exception("IFuncs must be constant"); }
 	public bool IsNull { get => false; }
 	public LTVarAccess Access { get; init; } = access;
@@ -53,7 +52,6 @@ public class LTInternalFunc(
 }
 public class LTDefinedFunc : LTInternalFunc {
 	public string[] SourceCode { get; set; }
-	public new string Value = "[DFunc]";
 
 	public LTDefinedFunc(
 		string name, string funcNamespace, string funcClass, LTVarType returnType, LTVarAccess access, (LTVarType type, string name)[] acceptedArgs, bool ignoreArgCount,
