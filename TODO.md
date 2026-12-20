@@ -1,4 +1,4 @@
-- [ ] stack trace
+- [x] stack trace
 - [x] step-by-step debugger connectivity thingymajig
 - [ ] syntax.md file
 - [x] docs.md file
