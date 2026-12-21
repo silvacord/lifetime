@@ -2,7 +2,7 @@ namespace Kitbox.Lifetime.CmdLineDebugger;
 
 class Program {
 	static bool running = true, debugActive = false;
-	static string[] src = [];
+	static (List<string> Minified, List<(int, string)> Original) src = ([], []);
 	static string filename = "";
 	static LTRuntimeContainer rtContainer;
 	public static int Main(string[] args) {
@@ -99,7 +99,9 @@ class Program {
 				}
 				Console.WriteLine("Reading...");
 				filename = line[2..];
-				src = File.ReadAllLines(filename);
+				var ogSrc = File.ReadAllLines(filename);
+				Console.WriteLine("Minifying...");
+				src = LTInterpreter.MinifyCode(ogSrc ?? []);
 
 				Console.ForegroundColor = ConsoleColor.Green;
 				Console.WriteLine("Done. Ready to execute.");
@@ -127,7 +129,7 @@ class Program {
 				if (filename == "")
 					Console.WriteLine("No file loaded.");
 				else
-					Console.WriteLine(string.Join('\n', src.Select((s, i) => $"{i+1}:\t{s}"))); // this is terrifying
+					Console.WriteLine(string.Join('\n', src.Original.Select(p => $"{p.Item1+1}:\t{p.Item2}")));
 				break;
 			}
 			case "b": {
@@ -136,7 +138,7 @@ class Program {
 					break;
 				}
 				if (!int.TryParse(ln[1], out int n)) Console.WriteLine("Failed to parse line number.");
-				else if (n < 1 || n > src.Length) Console.WriteLine("Line number is out of scope.");
+				else if (n < 1 || n > src.Original.Max(p => p.Item1)) Console.WriteLine("Line number is out of scope.");
 				else rtContainer.Breakpoints.Add(new(filename, n, null));
 				break;
 			}

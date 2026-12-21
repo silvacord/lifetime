@@ -257,6 +257,8 @@ public partial class LTInterpreter {
 		return swStop(ref sw, fileName, ref container, true);
 	}
 
+	public static (List<string> Minified, List<(int, string)> Original) MinifyCode(string[] source)
+		=> MinifyCode((source.ToList(), source.Select((l, i) => (i, l)).ToList()));
 	public static (List<string> Minified, List<(int, string)> Original) MinifyCode((List<string> Minified, List<(int, string)> Original) lines) {
 		// trim and remove empty lines
 		var miniLines = lines.Original
