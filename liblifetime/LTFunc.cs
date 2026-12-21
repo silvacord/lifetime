@@ -43,12 +43,12 @@ public class LTInternalFunc(
 	public void AssignBool(bool b) {}
 	public void AssignNull() {}
 	public void PushInt(long i) {}
-    public void PushUInt(ulong u) {}
-    public void PushStr(string s) {}
-    public void PushBool(bool b) {}
-    public void PopAt(int index) {}
+	public void PushUInt(ulong u) {}
+	public void PushStr(string s) {}
+	public void PushBool(bool b) {}
+	public void PopAt(int index) {}
 
-    public object Clone() => MemberwiseClone();
+	public object Clone() => MemberwiseClone();
 }
 public class LTDefinedFunc : LTInternalFunc {
 	public string[] SourceCode { get; set; }
