@@ -7,36 +7,48 @@ public partial class LTInterpreter {
 	// yes, this variable is readwritable, even by external programs, this is by design
 	public static bool DebugMode = false;
 
-	public static bool Exec(string[] source, string fileName, ref LTRuntimeContainer container, bool nested = false, bool skipMinification = false) {
+	public class FuncProps {
+		public LTVarType fn_type = LTVarType.obj;
+		public string fn_name = "";
+		public List<string> fn_args = [];
+		public List<(string miniLine, int ogInx, string ogLine)> fn_src = [];
+		public string fn_defln = "";
+		public int fn_deflnnum = 0;
+		public LTInterpreterState fn_prevstate = LTInterpreterState.Idle;
+	}
+
+	public static bool Exec(string[] source, string fileName, ref LTRuntimeContainer container, bool nested = false, bool skipMinification = false, int[]? lineNums = null) {
 		if (container.interpreterState == LTInterpreterState.BreakpointHit)
 			container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count-1);
 		container.interpreterStateStack.Add(LTInterpreterState.Executing);
-		var s = (skipMinification ? source : MinifyCode(source)).Select((l, i) => (l, i)).ToArray();
+		var s = skipMinification ? (source.ToList(), source.Select((l, i) => (i, l)).ToList()) : MinifyCode(source);
 		container.stackTrace.Add(new(fileName, "# this line should not be visible", -2));
 		Stopwatch? sw = null;
 		if (DebugMode) sw = Stopwatch.StartNew();
-		foreach ((string line, int i) in s) {
-			if (i < container.continueFromInx-1) continue;
+		for (int i = container.continueFromInx; i < s.Item1.Count; i++) {
+			string line = s.Item1[i];
+			(int trueLineN, string trueLine) = s.Item2[i];
 			string[] ln = line.Split(' ');
 			if (DebugMode) {
 				Console.WriteLine($"Exec: LINE {i+1}: {line}");
+				Console.WriteLine($"Exec: TRUE LINE {trueLineN}: {trueLine}");
 				Console.WriteLine($"Exec: PARSED: {string.Join(',', ln)}");
 				Console.WriteLine($"Exec: STATE: {container.interpreterState}");
 				Console.WriteLine("Exec: Scanning for breakpoints...");
 			}
 
-			container.stackTrace[^1].LineContent = line;
-			container.stackTrace[^1].LineNumber = i;
+			container.stackTrace[^1].LineContent = trueLine;
+			container.stackTrace[^1].LineNumber = trueLineN;
 
 			// todo: optimize
-			var applicableBpsEnum = container.Breakpoints.Where(b => b.fileName == fileName && b.lineNum == i+1);
+			var applicableBpsEnum = container.Breakpoints.Where(b => b.fileName == fileName && b.lineNum == trueLineN);
 			if (applicableBpsEnum.Any()) {
 				var applicableBps = applicableBpsEnum.ToList();
 				applicableBps.ForEach(a => a.onBreak?.Invoke(line, i+1));
 				for (int j = 0; j < container.Breakpoints.Count; j++)
-					if (container.Breakpoints[j].fileName == fileName && container.Breakpoints[j].lineNum == i+1)
+					if (container.Breakpoints[j].fileName == fileName && container.Breakpoints[j].lineNum == trueLineN)
 						container.Breakpoints.RemoveAt(j);
-				container.continueFromInx = i+1;
+				container.continueFromInx = i;
 				if (DebugMode)
 					Console.WriteLine($"Exec: Found {applicableBps.Count} applicable breakpoint(s).");
 				return swStop(ref sw, fileName, ref container, true, true);
@@ -49,46 +61,42 @@ public partial class LTInterpreter {
 					if (line == "end") {
 						container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count - 1);
 						var (fnArgs, e) = ParseFuncDefArgs(
-							container.tempValuesForInterpreter["fn_args"].Split('\x1'),
+							container.tempFuncState.fn_args.ToArray(),
 							fileName,
-							container.tempValuesForInterpreter["fn_defln"],
-							int.Parse(container.tempValuesForInterpreter["fn_deflnnum"]));
+							container.tempFuncState.fn_defln,
+							container.tempFuncState.fn_deflnnum);
 
 						if (e != null && !ThrowError(e, ref container, fileName, ref sw))
 							return false;
 
 						LTDefinedFunc f = new(
-							container.tempValuesForInterpreter["fn_name"],
+							container.tempFuncState.fn_name,
 							container.Namespace,
 							container.Class,
-							(LTVarType)int.Parse(container.tempValuesForInterpreter["fn_type"]),
+							container.tempFuncState.fn_type,
 							LTVarAccess.Public,
 							fnArgs,
 							false,
-							container.tempValuesForInterpreter["fn_src"].Split('\x1')[..^1],
+							container.tempFuncState.fn_src.Select(p => p.miniLine).ToArray(), // todo: carry over the og line too for an accurate stack trace
 							fileName
 						);
 						container.AppendDFunc(f);
 						if (DebugMode)
 							Console.WriteLine($"Exec: defined function {f.Name} ({f.SourceCode.Length-1} lines, {f.AcceptsArgs} args)");
-
-						string c = container.Class;
-						container.tempValuesForInterpreter.Clear();
-						container.tempValuesForInterpreter["class"] = c;
 					}
 					else {
-						container.tempValuesForInterpreter["fn_src"] += line + "\x1";
+						container.tempFuncState.fn_src.Add((s.Item1[i], s.Item2[i].Item1, s.Item2[i].Item2));
 						if (DebugMode)
-							Console.WriteLine($"Exec: adding {line} to source of dfunc {container.tempValuesForInterpreter["fn_name"]}");
+							Console.WriteLine($"Exec: adding {line} to source of dfunc {container.tempFuncState.fn_name}");
 					}
 					continue;
 				case LTInterpreterState.ParsingIf:
 					if (line == "end") {
 						container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count - 1);
-						container.tempValuesForInterpreter.Remove("if_exprres");
+						container.tempIfExpressionResult = null;
 						continue;
 					}
-					else if (container.tempValuesForInterpreter["if_exprres"] == "false") continue;
+					else if (container.tempIfExpressionResult != true) continue;
 					break;
 				default:
 					if (line == "end") {
@@ -96,10 +104,16 @@ public partial class LTInterpreter {
 							container.tryingForError = false;
 							continue;
 						}
-						else if (!container.tempValuesForInterpreter.Remove("class")) {
-							if (!ThrowError(new($"Unexpected end keyword", fileName, line, i+1), ref container, fileName, ref sw))
+						else if (container._class.Trim().Length == 0) {
+							// TODO: do we need to pass file name, line and line number to every error instantiated?
+							//       the three are stored in the stack trace anyway so why pass it again?
+							if (!ThrowError(new($"Unexpected end keyword", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 								return false;
-						} else continue;
+						}
+						else {
+							container._class = "";
+							continue;
+						}
 					}
 					break;
 			}
@@ -113,7 +127,7 @@ public partial class LTInterpreter {
 
 			switch (ln[0][0]) {
 				case '!':
-					var e = FindAndExecFunc(ln[0][1..], ln.Length > 1 ? ln[1..] : [], fileName, line, i+1, ref container);
+					var e = FindAndExecFunc(ln[0][1..], ln.Length > 1 ? ln[1..] : [], fileName, trueLine, trueLineN, ref container);
 					if (e != null && !ThrowError(e, ref container, fileName, ref sw))
 						return false;
 					continue;
@@ -122,25 +136,25 @@ public partial class LTInterpreter {
 				// variable definition: let <type> <variable name> <value>
 				case "let":
 					if (ln.Length < 3) {
-						if (!ThrowError(new("Missing variable type, name and/or value", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new("Missing variable type, name and/or value", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					// dumb hack numero dos
-					string c = container.tempValuesForInterpreter.GetValueOrDefault("class", "");
+					string c = container._class;
 					string ns = container._namespace;
 					if (container.Vars.Contains(ns, c, ln[2])) {
-						if (!ThrowError(new($"Invalid variable redefinition (try doing ${ln[2]} <- {string.Join(' ', ln[3..])})", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new($"Invalid variable redefinition (try doing ${ln[2]} <- {string.Join(' ', ln[3..])})", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
-					var (val, e) = ParseFuncArgs(ln[3..], fileName, line, i+1, ref container);
+					var (val, e) = ParseFuncArgs(ln[3..], fileName, trueLine, trueLineN, ref container);
 					if (e != null && !ThrowError(e, ref container, fileName, ref sw))
 						return false;
 					if (val.Count != 1) {
-						if (!ThrowError(new($"Invalid value: {string.Join(' ', ln[3..])}", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new($"Invalid value: {string.Join(' ', ln[3..])}", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					var (type, e2) = KeywordToVarType(ln[1]);
-					if (e2 != null && !ThrowError(new(e2, fileName, line, i+1), ref container, fileName, ref sw))
+					if (e2 != null && !ThrowError(new(e2, fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 						return false;
 					val[0].Constant = false;
 					val[0].Name = ln[2];
@@ -152,57 +166,54 @@ public partial class LTInterpreter {
 					break;
 				case "fn":
 					if (ln.Length < 3) {
-						if (!ThrowError(new("Missing function type and/or name", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new("Missing function type and/or name", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					var (vartype, emsg) = KeywordToVarType(ln[1]);
-					if (emsg != null && !ThrowError(new(emsg, fileName, line, i+1), ref container, fileName, ref sw))
+					if (emsg != null && !ThrowError(new(emsg, fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 						return false;
-					Dictionary<string, string> funcProps = new() {
-						{ "fn_type", ((int)vartype).ToString() },
-						{ "fn_name", ln[2] },
-						{ "fn_args", ln.Length > 3 ? string.Join('\x01', ln[3..]) : "" },
-						{ "fn_src", "" },
-						{ "fn_defln", line },
-						{ "fn_deflnnum", (i+1).ToString() },
-						{ "fn_prevstate", ((int)container.interpreterState).ToString() }
+					container.tempFuncState = new() {
+						fn_type = vartype ?? LTVarType.obj,
+						fn_name = ln[2],
+						fn_args = ln.Length > 3 ? ln[3..].ToList() : [],
+						fn_src = [],
+						fn_defln = trueLine,
+						fn_deflnnum = trueLineN,
+						fn_prevstate = container.interpreterState
 					};
 					container.interpreterStateStack.Add(LTInterpreterState.ParsingFunc);
-					foreach (var (k, v) in funcProps.Select(kvp => (kvp.Key, kvp.Value)))
-						container.tempValuesForInterpreter.Add(k, v);
 					break;
 				case "if":
 					string expression = Between(line, "if ", " then")?.Trim() ?? "";
 					if (expression.Length == 0) {
-						if (!ThrowError(new("Missing if expression", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new("Missing if expression", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
-					LTRuntimeContainer containerClone = (LTRuntimeContainer)container.Clone();
-					if (!Exec([expression], fileName + " (if expression)", ref containerClone))
+					if (!Exec([expression], fileName + " (if expression)", ref container))
 						if (!container.IgnoreErrs) return swStop(ref sw, fileName, ref container);
 
-					container.tempValuesForInterpreter["if_exprres"] = (containerClone.LastReturnedValue?.AsBool() ?? false) ? "true" : "false";
+					container.tempIfExpressionResult = container.LastReturnedValue?.AsBool();
 					container.interpreterStateStack.Add(LTInterpreterState.ParsingIf);
 					break;
 				case "ret":
 					if (ln.Length < 2)
 						return swStop(ref sw, fileName, ref container, true);
 
-					(var vals, e) = ParseFuncArgs(ln[1..], fileName, line, i+1, ref container);
+					(var vals, e) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
 					if (e != null && !container.IgnoreErrs) return swStop(ref sw, fileName, ref container);
 					if (vals.Count != 1) {
-						if (!ThrowError(new("Too many returned values, only one can be returned", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new("Too many returned values, only one can be returned", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					container.LastReturnedValue = vals[0];
 					return swStop(ref sw, fileName, ref container, true);
 				case "namespace":
 					if (ln.Length != 2) {
-						if (!ThrowError(new(ln.Length < 2 ? "Namespace not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new(ln.Length < 2 ? "Namespace not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					if (container._namespace != "") {
-						if (!ThrowError(new("Namespace already specified", fileName, line, i+1), ref container, fileName, ref sw))
+						if (!ThrowError(new("Namespace already specified", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 							return false;
 					}
 					container._namespace = ln[1];
@@ -211,30 +222,30 @@ public partial class LTInterpreter {
 				case "class":
 					if (ln.Length != 3) {
 						if (!ThrowError(
-							new(ln.Length < 3 ? "Class not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, line, i+1),
+							new(ln.Length < 3 ? "Class not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, trueLine, trueLineN),
 							ref container, fileName, ref sw)) return false;
 					}
-					container.tempValuesForInterpreter.Add("class", ln[1]);
+					container._class = ln[1];
 					break;
 				case "throw":
 					LTError throwed;
 					if (ln.Length < 2)
-						throwed = new("(no message specified)", fileName, line, i+1);
+						throwed = new("(no message specified)", fileName, trueLine, trueLineN);
 					else {
-						(var varList, var err) = ParseFuncArgs(ln[1..], fileName, line, i+1, ref container);
+						(var varList, var err) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
 						if (err != null) throwed = err;
 						else if (varList == null) throw new Exception("varList should not be null here (please file an issue on the github)");
-						else throwed = new(string.Join("", varList.Select(v => v.AsStr())), fileName, line, i+1);
+						else throwed = new(string.Join("", varList.Select(v => v.AsStr())), fileName, trueLine, trueLineN);
 					}
 					if (!ThrowError(throwed, ref container, fileName, ref sw)) return false;
 					break;
 				case "try":
-					if (container.tryingForError && !ThrowError(new("Cannot use try in a try statement", fileName, line, i+1), ref container, fileName, ref sw, true))
+					if (container.tryingForError && !ThrowError(new("Cannot use try in a try statement", fileName, trueLine, trueLineN), ref container, fileName, ref sw, true))
 						return false;
 					container.tryingForError = true;
 					break;
 				default:
-					if (!ThrowError(new($"Invalid keyword: {ln[0]}", fileName, line, i+1), ref container, fileName, ref sw))
+					if (!ThrowError(new($"Invalid keyword: {ln[0]}", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
 						return false;
 					break;
 			}
@@ -243,36 +254,28 @@ public partial class LTInterpreter {
 		return swStop(ref sw, fileName, ref container, true);
 	}
 
-	public static string[] MinifyCode(string[] lines) {
+	public static (List<string> Minified, List<(int, string)> Original) MinifyCode(string[] lines) {
 		// trim and remove empty lines
-		lines = lines
-			.Select(l => l.Trim())
-			.Where(l => l.Length != 0)
-			.ToArray();
+		var miniLines = lines
+			.Select((l, i) => (l.Trim(), i, l))
+			.Where(l => l.Item1.Length != 0)
+			.ToList();
 
 		// remove block comments
 		bool canAdd = true;
-		List<string> a = [];
-		foreach (string line in lines) {
-			if (canAdd) a.Add(line);
-			if (line.Length < 2) continue;
-			if (line[..2] == "#>") canAdd = false;
-			else if (line[..2] == "<#") canAdd = true;
+		List<(string mini, int inx, string og)> a = [];
+		foreach (var p in miniLines) {
+			if (canAdd) a.Add(p);
+			if (p.Item1.Length < 2) continue;
+			if (p.Item1[..2] == "#>") canAdd = false;
+			else if (p.Item1[..2] == "<#") canAdd = true;
 			else continue;
 		}
-		lines = [..a];
-
-		string joinedLines = string.Join('\n', lines);
-		//Console.WriteLine(joinedLines);
-
-		// remove inline comments, trim end, remove empty lines, convert to array and return
-		return joinedLines
-			.Split('\n')
-			.Select(l => l
-				.Split('#')[0]
-				.TrimEnd())
-			.Where(l => l.Length != 0)
-			.ToArray();
+		miniLines = [..a];
+		var finalLines = miniLines
+			.Where(x => x.Item1.Length != 0)
+			.Select(x => (x.Item1.Split('#')[0].TrimEnd(), x.i, x.l));
+		return (finalLines.Select(x => x.Item1).ToList(), finalLines.Select(x => (x.i, x.l)).ToList());
 	}
 
 	public static void LogError(LTError error, ref LTRuntimeContainer container) {
@@ -304,7 +307,8 @@ public partial class LTInterpreter {
 			}
 			return true;
 		}
-		LogError(e, ref container);
+		if (container.interpreterState != LTInterpreterState.ExitFail) LogError(e, ref container);
+		container.LastError = e;
 		if (!container.IgnoreErrs || forceThrow) return swStop(ref sw, fileName, ref container);
 		return true;
 	}

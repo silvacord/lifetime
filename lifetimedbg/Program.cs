@@ -99,9 +99,7 @@ class Program {
 				}
 				Console.WriteLine("Reading...");
 				filename = line[2..];
-				var ogSrc = File.ReadAllLines(filename);
-				Console.WriteLine("Minifying...");
-				src = LTInterpreter.MinifyCode(ogSrc);
+				src = File.ReadAllLines(filename);
 
 				Console.ForegroundColor = ConsoleColor.Green;
 				Console.WriteLine("Done. Ready to execute.");
@@ -115,7 +113,7 @@ class Program {
 				}
 				debugActive = true;
 				Console.ForegroundColor = ConsoleColor.DarkGray;
-				bool result = LTInterpreter.Exec(src, filename, ref rtContainer, skipMinification: true);
+				bool result = LTInterpreter.Exec(src, filename, ref rtContainer);
 				Console.ForegroundColor = ConsoleColor.DarkCyan;
 				if (rtContainer.GetInterpreterState() == LTInterpreterState.BreakpointHit)
 					Console.WriteLine("Breakpoint hit.");

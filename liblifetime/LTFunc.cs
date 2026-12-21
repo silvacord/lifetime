@@ -60,7 +60,7 @@ public class LTDefinedFunc : LTInternalFunc {
 		SourceCode = functionSrcCode;
 		Call = (ref LTRuntimeContainer container, LTVarCollection args) => {
 			container._namespace = funcNamespace;
-			container.tempValuesForInterpreter["class"] = funcClass;
+			container._class = funcClass;
 			for (int i = 0; i < args.Count; i++) {
 				var arg = args[i];
 				if (!ignoreArgCount && arg.Type != acceptedArgs[i].type)
@@ -71,7 +71,8 @@ public class LTDefinedFunc : LTInternalFunc {
 				container.Vars.Add(arg);
 			}
 			LTInterpreter.Exec(SourceCode, $"{fileName} => !{funcNamespace}->{funcClass}::{name}", ref container, true, true);
-			return (container.LastReturnedValue, null);
+			container.stackTrace.RemoveAt(container.stackTrace.Count-1);
+			return (container.LastReturnedValue, container.LastError);
 		};
 	}
 }

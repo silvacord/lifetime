@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 
 namespace Kitbox.Lifetime;
 
-public class LTRuntimeContainer : ICloneable {
+public class LTRuntimeContainer {
 	public string Output;
 	public Func<string, string> InputHandler;
 	public Action<string> OutputHandler, ErrOutputHandler;
@@ -12,6 +12,7 @@ public class LTRuntimeContainer : ICloneable {
 	public List<FileStream?> Handles;
 	public ReadOnlyCollection<LTError.StackTraceEntry> StackTrace => stackTrace.AsReadOnly();
 	public LTVar? LastReturnedValue;
+	public LTError? LastError;
 	internal List<string> bindedNamespaces = [];
 	internal LTInterpreterState interpreterState => interpreterStateStack.Count > 0 ? interpreterStateStack[^1] : LTInterpreterState.Idle;
 	internal List<LTInterpreterState> interpreterStateStack = [LTInterpreterState.Idle];
@@ -19,13 +20,15 @@ public class LTRuntimeContainer : ICloneable {
 	internal LTError? caughtError = null;
 	internal bool ignoreErrs = false;
 	public bool IgnoreErrs { get => tryingForError || ignoreErrs; set => ignoreErrs = value; }
-	internal Dictionary<string, string> tempValuesForInterpreter = [];
+	internal LTInterpreter.FuncProps tempFuncState = new();
+	internal bool? tempIfExpressionResult = null;
 	internal List<LTError.StackTraceEntry> stackTrace = [];
 	public List<LTInterpreter.Breakpoint> Breakpoints = [];
 	internal int continueFromInx = 0;
 	internal string _namespace = "";
+	internal string _class = "";
 	public string Namespace => _namespace;
-	public string Class => tempValuesForInterpreter.GetValueOrDefault("class", "");
+	public string Class => _class;
 
 	public LTRuntimeContainer() {
 		Output = "";
@@ -45,6 +48,7 @@ public class LTRuntimeContainer : ICloneable {
 	public void AppendDFunc(LTDefinedFunc f) => DFuncs.Add($"{f.Namespace}/{f.Class}/{f.Name}", f);
 	public void AppendIFunc(LTInternalFunc f) => IFuncs.Add($"{f.Namespace}/{f.Class}/{f.Name}", f);
 
+	/*
 	public object Clone() {
 		LTRuntimeContainer clone = (LTRuntimeContainer)MemberwiseClone();
 		clone.Vars = [..Vars];
@@ -56,5 +60,6 @@ public class LTRuntimeContainer : ICloneable {
 		clone.tempValuesForInterpreter = tempValuesForInterpreter.ToDictionary(a => a.Key, a => a.Value);
 		return clone;
 	}
+	*/
 	public LTInterpreterState GetInterpreterState() => interpreterState;
 }
