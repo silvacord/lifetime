@@ -17,11 +17,14 @@ public partial class LTInterpreter {
 		public LTInterpreterState fn_prevstate = LTInterpreterState.Idle;
 	}
 
-	public static bool Exec(string[] source, string fileName, ref LTRuntimeContainer container, bool nested = false, bool skipMinification = false, int[]? lineNums = null) {
+	public static bool Exec(string[] source, string fileName, ref LTRuntimeContainer container, bool nested = false, bool skipMinification = false)
+		=> Exec((source.ToList(), source.Select((l, i) => (i, l)).ToList()), fileName, ref container, nested, skipMinification);
+
+	public static bool Exec((List<string> minified, List<(int lineNumber, string lineContent)> original) source, string fileName, ref LTRuntimeContainer container, bool nested = false, bool skipMinification = false) {
 		if (container.interpreterState == LTInterpreterState.BreakpointHit)
 			container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count-1);
 		container.interpreterStateStack.Add(LTInterpreterState.Executing);
-		var s = skipMinification ? (source.ToList(), source.Select((l, i) => (i, l)).ToList()) : MinifyCode(source);
+		var s = skipMinification ? source : MinifyCode(source);
 		container.stackTrace.Add(new(fileName, "# this line should not be visible", -2));
 		Stopwatch? sw = null;
 		if (DebugMode) sw = Stopwatch.StartNew();
@@ -77,12 +80,12 @@ public partial class LTInterpreter {
 							LTVarAccess.Public,
 							fnArgs,
 							false,
-							container.tempFuncState.fn_src.Select(p => p.miniLine).ToArray(), // todo: carry over the og line too for an accurate stack trace
+							(container.tempFuncState.fn_src.Select(p => p.miniLine).ToList(), container.tempFuncState.fn_src.Select(p => (p.ogInx, p.ogLine)).ToList()),
 							fileName
 						);
 						container.AppendDFunc(f);
 						if (DebugMode)
-							Console.WriteLine($"Exec: defined function {f.Name} ({f.SourceCode.Length-1} lines, {f.AcceptsArgs} args)");
+							Console.WriteLine($"Exec: defined function {f.Name} ({f.SourceCode.Item1.Count-1} lines, {f.AcceptsArgs} args)");
 					}
 					else {
 						container.tempFuncState.fn_src.Add((s.Item1[i], s.Item2[i].Item1, s.Item2[i].Item2));
@@ -254,10 +257,10 @@ public partial class LTInterpreter {
 		return swStop(ref sw, fileName, ref container, true);
 	}
 
-	public static (List<string> Minified, List<(int, string)> Original) MinifyCode(string[] lines) {
+	public static (List<string> Minified, List<(int, string)> Original) MinifyCode((List<string> Minified, List<(int, string)> Original) lines) {
 		// trim and remove empty lines
-		var miniLines = lines
-			.Select((l, i) => (l.Trim(), i, l))
+		var miniLines = lines.Original
+			.Select(p => (p.Item2.Trim(), p.Item1, p.Item2))
 			.Where(l => l.Item1.Length != 0)
 			.ToList();
 
@@ -274,8 +277,8 @@ public partial class LTInterpreter {
 		miniLines = [..a];
 		var finalLines = miniLines
 			.Where(x => x.Item1.Length != 0)
-			.Select(x => (x.Item1.Split('#')[0].TrimEnd(), x.i, x.l));
-		return (finalLines.Select(x => x.Item1).ToList(), finalLines.Select(x => (x.i, x.l)).ToList());
+			.Select(x => (x.Item1.Split('#')[0].TrimEnd(), x.Item2, x.Item3));
+		return (finalLines.Select(x => x.Item1).ToList(), finalLines.Select(x => (x.Item2, x.Item3)).ToList());
 	}
 
 	public static void LogError(LTError error, ref LTRuntimeContainer container) {
@@ -526,7 +529,7 @@ public partial class LTInterpreter {
 			c.DFuncs
 				.Select(a => a.Value)
 				.ToList()
-				.ForEach(f => Console.WriteLine($"\t{f.Type}\t!{f.Namespace}->{f.Class}::{f.Name} ({f.SourceCode.Length-1} lines)"));
+				.ForEach(f => Console.WriteLine($"\t{f.Type}\t!{f.Namespace}->{f.Class}::{f.Name} ({f.SourceCode.Item1.Count-1} lines)"));
 
 			Console.WriteLine("swStop: now ifuncs:");
 			c.IFuncs

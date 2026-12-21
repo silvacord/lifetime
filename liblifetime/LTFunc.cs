@@ -51,11 +51,11 @@ public class LTInternalFunc(
 	public object Clone() => MemberwiseClone();
 }
 public class LTDefinedFunc : LTInternalFunc {
-	public string[] SourceCode { get; set; }
+	public (List<string>, List<(int, string)>) SourceCode { get; set; }
 
 	public LTDefinedFunc(
 		string name, string funcNamespace, string funcClass, LTVarType returnType, LTVarAccess access, (LTVarType type, string name)[] acceptedArgs, bool ignoreArgCount,
-		string[] functionSrcCode, string fileName
+		(List<string>, List<(int, string)>) functionSrcCode, string fileName
 	) : base(name, funcNamespace, funcClass, returnType, access, acceptedArgs, ignoreArgCount, null) {
 		SourceCode = functionSrcCode;
 		Call = (ref LTRuntimeContainer container, LTVarCollection args) => {
