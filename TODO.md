@@ -7,4 +7,4 @@
 - [ ] for loops
 - [x] fix catching thrown errors ending the interpreter prematurely without swStop??
 - [ ] while loops
-- [ ] errors should give the actual line content and line number instead of the line content/number of the minified version
+- [x] errors should give the actual line content and line number instead of the line content/number of the minified version
