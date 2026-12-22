@@ -64,10 +64,7 @@ public partial class LTInterpreter {
 					if (line == "end") {
 						container.interpreterStateStack.RemoveAt(container.interpreterStateStack.Count - 1);
 						var (fnArgs, e) = ParseFuncDefArgs(
-							container.tempFuncState.fn_args.ToArray(),
-							fileName,
-							container.tempFuncState.fn_defln,
-							container.tempFuncState.fn_deflnnum);
+							container.tempFuncState.fn_args.ToArray());
 
 						if (e != null && !ThrowError(e, ref container, ref sw))
 							return false;
@@ -458,18 +455,18 @@ public partial class LTInterpreter {
 	}
 
 	// todo: this function relies heavily on linq-based syntactical sugar, no idea if that's a good thing or not
-	public static ((LTVarType Type, string Name)[] Args, LTError? Error) ParseFuncDefArgs(string[] args, string file, string line, int lineNum) {
+	public static ((LTVarType Type, string Name)[] Args, LTError? Error) ParseFuncDefArgs(string[] args) {
 		args = args.Where(a => a.Length != 0).ToArray();
 		if (args.Length == 0) return ([], null);
 
 		var a = args.Select(arg => arg.Split(':'));
 		var a2 = a.Where(arg => arg.Length != 2);
 		if (a2.Any())
-			return ([], new($"Missing argument type and/or name from function: {string.Join(':', a2.First())}", file, line, lineNum));
+			return ([], $"Missing argument type and/or name from function: {string.Join(':', a2.First())}");
 		// wtf is happening here
 		var a3 = a.Select(a => (KeywordToVarType(a[0]), a[1]));
 		if (a3.Any(p => p.Item1.Item1 == null))
-			return ([], new(a3.First(p => p.Item1.Item1 == null).Item1.Item2, file, line, lineNum));
+			return ([], a3.First(p => p.Item1.Item1 == null).Item1.Item2);
 		return ([..a3.Select(p => ((LTVarType)p.Item1.Item1, p.Item2))], null);
 	}
 	public static ILifetimeFunc? GetFunc(string funcNs, string funcClass, string funcName, Dictionary<string, LTDefinedFunc> indexedDFuncs, Dictionary<string, LTInternalFunc> indexedIFuncs) {
