@@ -484,7 +484,14 @@ public partial class LTInterpreter {
 	}
 
 	public static (LTVarType?, string?) KeywordToVarType(string v) => v switch {
+		"int8" => (LTVarType.i8, null),
+		"int16" => (LTVarType.i16, null),
 		"int32" => (LTVarType.i32, null),
+		"int64" => (LTVarType.i64, null),
+		"uint8" => (LTVarType.u8, null),
+		"uint16" => (LTVarType.u16, null),
+		"uint32" => (LTVarType.u32, null),
+		"uint64" => (LTVarType.u64, null),
 		"str" => (LTVarType.str, null),
 		"obj" => (LTVarType.obj, null),
 		_ => (null, "Invalid type " + v)
