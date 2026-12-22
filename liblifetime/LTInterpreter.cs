@@ -69,7 +69,7 @@ public partial class LTInterpreter {
 							container.tempFuncState.fn_defln,
 							container.tempFuncState.fn_deflnnum);
 
-						if (e != null && !ThrowError(e, ref container, fileName, ref sw))
+						if (e != null && !ThrowError(e, ref container, ref sw))
 							return false;
 
 						LTDefinedFunc f = new(
@@ -110,7 +110,8 @@ public partial class LTInterpreter {
 						else if (container._class.Trim().Length == 0) {
 							// TODO: do we need to pass file name, line and line number to every error instantiated?
 							//       the three are stored in the stack trace anyway so why pass it again?
-							if (!ThrowError(new($"Unexpected end keyword", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+							// ^^^^: ya we don't need to pass those. the stack trace gets overridden by the container's stack trace sooo
+							if (!ThrowError("Unexpected end keyword", ref container, ref sw))
 								return false;
 						}
 						else {
@@ -130,8 +131,8 @@ public partial class LTInterpreter {
 
 			switch (ln[0][0]) {
 				case '!':
-					var e = FindAndExecFunc(ln[0][1..], ln.Length > 1 ? ln[1..] : [], fileName, trueLine, trueLineN, ref container);
-					if (e != null && !ThrowError(e, ref container, fileName, ref sw))
+					var e = FindAndExecFunc(ln[0][1..], ln.Length > 1 ? ln[1..] : [], ref container);
+					if (e != null && !ThrowError(e, ref container, ref sw))
 						return false;
 					continue;
 			}
@@ -139,25 +140,25 @@ public partial class LTInterpreter {
 				// variable definition: let <type> <variable name> <value>
 				case "let":
 					if (ln.Length < 3) {
-						if (!ThrowError(new("Missing variable type, name and/or value", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError("Missing variable type, name and/or value", ref container, ref sw))
 							return false;
 					}
 					// dumb hack numero dos
 					string c = container._class;
 					string ns = container._namespace;
 					if (container.Vars.Contains(ns, c, ln[2])) {
-						if (!ThrowError(new($"Invalid variable redefinition (try doing ${ln[2]} <- {string.Join(' ', ln[3..])})", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError($"Invalid variable redefinition (try doing ${ln[2]} <- {string.Join(' ', ln[3..])})", ref container, ref sw))
 							return false;
 					}
 					var (val, e) = ParseFuncArgs(ln[3..], fileName, trueLine, trueLineN, ref container);
-					if (e != null && !ThrowError(e, ref container, fileName, ref sw))
+					if (e != null && !ThrowError(e, ref container, ref sw))
 						return false;
 					if (val.Count != 1) {
-						if (!ThrowError(new($"Invalid value: {string.Join(' ', ln[3..])}", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError($"Invalid value: {string.Join(' ', ln[3..])}", ref container, ref sw))
 							return false;
 					}
 					var (type, e2) = KeywordToVarType(ln[1]);
-					if (e2 != null && !ThrowError(new(e2, fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+					if (e2 != null && !ThrowError(e2, ref container, ref sw))
 						return false;
 					val[0].Constant = false;
 					val[0].Name = ln[2];
@@ -169,11 +170,11 @@ public partial class LTInterpreter {
 					break;
 				case "fn":
 					if (ln.Length < 3) {
-						if (!ThrowError(new("Missing function type and/or name", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError("Missing function type and/or name", ref container, ref sw))
 							return false;
 					}
 					var (vartype, emsg) = KeywordToVarType(ln[1]);
-					if (emsg != null && !ThrowError(new(emsg, fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+					if (emsg != null && !ThrowError(emsg, ref container, ref sw))
 						return false;
 					container.tempFuncState = new() {
 						fn_type = vartype ?? LTVarType.obj,
@@ -189,7 +190,7 @@ public partial class LTInterpreter {
 				case "if":
 					string expression = Between(line, "if ", " then")?.Trim() ?? "";
 					if (expression.Length == 0) {
-						if (!ThrowError(new("Missing if expression", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError("Missing if expression", ref container, ref sw))
 							return false;
 					}
 					if (!Exec([expression], fileName + " (if expression)", ref container))
@@ -205,18 +206,18 @@ public partial class LTInterpreter {
 					(var vals, e) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
 					if (e != null && !container.IgnoreErrs) return swStop(ref sw, fileName, ref container);
 					if (vals.Count != 1) {
-						if (!ThrowError(new("Too many returned values, only one can be returned", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError("Too many returned values, only one can be returned", ref container, ref sw))
 							return false;
 					}
 					container.LastReturnedValue = vals[0];
 					return swStop(ref sw, fileName, ref container, true);
 				case "namespace":
 					if (ln.Length != 2) {
-						if (!ThrowError(new(ln.Length < 2 ? "Namespace not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError(ln.Length < 2 ? "Namespace not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", ref container, ref sw))
 							return false;
 					}
 					if (container._namespace != "") {
-						if (!ThrowError(new("Namespace already specified", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+						if (!ThrowError("Namespace already specified", ref container, ref sw))
 							return false;
 					}
 					container._namespace = ln[1];
@@ -225,30 +226,30 @@ public partial class LTInterpreter {
 				case "class":
 					if (ln.Length != 3) {
 						if (!ThrowError(
-							new(ln.Length < 3 ? "Class not specified" : $"Too many arguments; passed {ln.Length}, expecting 1", fileName, trueLine, trueLineN),
-							ref container, fileName, ref sw)) return false;
+							ln.Length < 3 ? "Class not specified" : $"Too many arguments; passed {ln.Length}, expecting 1",
+							ref container, ref sw)) return false;
 					}
 					container._class = ln[1];
 					break;
 				case "throw":
 					LTError throwed;
 					if (ln.Length < 2)
-						throwed = new("(no message specified)", fileName, trueLine, trueLineN);
+						throwed = "(no message specified)";
 					else {
 						(var varList, var err) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
 						if (err != null) throwed = err;
 						else if (varList == null) throw new Exception("varList should not be null here (please file an issue on the github)");
-						else throwed = new(string.Join("", varList.Select(v => v.AsStr())), fileName, trueLine, trueLineN);
+						else throwed = string.Join("", varList.Select(v => v.AsStr()));
 					}
-					if (!ThrowError(throwed, ref container, fileName, ref sw)) return false;
+					if (!ThrowError(throwed, ref container, ref sw)) return false;
 					break;
 				case "try":
-					if (container.tryingForError && !ThrowError(new("Cannot use try in a try statement", fileName, trueLine, trueLineN), ref container, fileName, ref sw, true))
+					if (container.tryingForError && !ThrowError("Cannot use try in a try statement", ref container, ref sw, true))
 						return false;
 					container.tryingForError = true;
 					break;
 				default:
-					if (!ThrowError(new($"Invalid keyword: {ln[0]}", fileName, trueLine, trueLineN), ref container, fileName, ref sw))
+					if (!ThrowError($"Invalid keyword: {ln[0]}", ref container, ref sw))
 						return false;
 					break;
 			}
@@ -301,20 +302,18 @@ public partial class LTInterpreter {
 		container.OutputHandler(msg);
 	}
 	// RETURNS true if the error IS caught, false if it ISN'T
-	public static bool ThrowError(LTError e, ref LTRuntimeContainer container, string fileName, ref Stopwatch? sw, bool forceThrow = false) {
+	public static bool ThrowError(LTError e, ref LTRuntimeContainer container, ref Stopwatch? sw, bool forceThrow = false) {
 		e.StackTrace = container.stackTrace;
+		var stLast = e.StackTrace.Last();
 		if (container.tryingForError && !forceThrow) {
 			container.caughtError = e;
 			if (DebugMode)
-			{
-				var stLast = e.StackTrace.Last();
 				Console.WriteLine($"ThrowError: Caught error! {stLast.File}:{stLast.LineNumber} | {stLast.LineContent} # {e.Message}");
-			}
 			return true;
 		}
 		if (container.interpreterState != LTInterpreterState.ExitFail) LogError(e, ref container);
 		container.LastError = e;
-		if (!container.IgnoreErrs || forceThrow) return swStop(ref sw, fileName, ref container);
+		if (!container.IgnoreErrs || forceThrow) return swStop(ref sw, stLast.File, ref container);
 		return true;
 	}
 
