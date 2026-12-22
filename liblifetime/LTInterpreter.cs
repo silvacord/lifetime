@@ -150,7 +150,7 @@ public partial class LTInterpreter {
 						if (!ThrowError($"Invalid variable redefinition (try doing ${ln[2]} <- {string.Join(' ', ln[3..])})", ref container, ref sw))
 							return false;
 					}
-					var (val, e) = ParseFuncArgs(ln[3..], fileName, trueLine, trueLineN, ref container);
+					var (val, e) = ParseFuncArgs(ln[3..], ref container);
 					if (e != null && !ThrowError(e, ref container, ref sw))
 						return false;
 					if (val.Count != 1) {
@@ -203,7 +203,7 @@ public partial class LTInterpreter {
 					if (ln.Length < 2)
 						return swStop(ref sw, fileName, ref container, true);
 
-					(var vals, e) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
+					(var vals, e) = ParseFuncArgs(ln[1..], ref container);
 					if (e != null && !container.IgnoreErrs) return swStop(ref sw, fileName, ref container);
 					if (vals.Count != 1) {
 						if (!ThrowError("Too many returned values, only one can be returned", ref container, ref sw))
@@ -236,7 +236,7 @@ public partial class LTInterpreter {
 					if (ln.Length < 2)
 						throwed = "(no message specified)";
 					else {
-						(var varList, var err) = ParseFuncArgs(ln[1..], fileName, trueLine, trueLineN, ref container);
+						(var varList, var err) = ParseFuncArgs(ln[1..], ref container);
 						if (err != null) throwed = err;
 						else if (varList == null) throw new Exception("varList should not be null here (please file an issue on the github)");
 						else throwed = string.Join("", varList.Select(v => v.AsStr()));
@@ -317,22 +317,22 @@ public partial class LTInterpreter {
 		return true;
 	}
 
-	public static LTError? FindAndExecFunc(string id, string[] args, string file, string line, int lineNum, ref LTRuntimeContainer container) {
+	public static LTError? FindAndExecFunc(string id, string[] args, ref LTRuntimeContainer container) {
 		string[] s1 = id.Split("::");
 		if (s1.Length != 2) {
 			if (string.IsNullOrEmpty(s1[0]))
-				return new("Missing function identifier", file, line, lineNum);
+				return "Missing function identifier";
 			if (DebugMode)
 				Console.WriteLine($"FindAndExecFunc: looking for !{s1[0]} in namespace '{container.Namespace}', class '{container.Class}'...");
 
 			ILifetimeFunc? f = GetFunc(container.Namespace, container.Class, s1[0], container.DFuncs, container.IFuncs);
-			if (f == null) return new($"Invalid function identifier: {id}", file, line, lineNum);
+			if (f == null) return $"Invalid function identifier: {id}";
 
-			var e = ExecFunc(f, args, file, line, lineNum, ref container);
+			var e = ExecFunc(f, args, ref container);
 			return e;
 		}
 		string[] s2 = s1[0].Split("->");
-		if (s2.Length > 2) return new($"Invalid function identifier: {id}", file, line, lineNum);
+		if (s2.Length > 2) return $"Invalid function identifier: {id}";
 
 		ILifetimeFunc? func = null;
 		string funcClass, funcName;
@@ -343,11 +343,11 @@ public partial class LTInterpreter {
 				if (DebugMode) Console.WriteLine($"FindAndExecFunc: looking for !{funcClass}::{funcName} in binded namespace {ns}...");
 				func = GetFunc(ns, funcClass, funcName, container.DFuncs, container.IFuncs);
 				if (func != null) {
-					var e = ExecFunc(func, args, file, line, lineNum, ref container);
+					var e = ExecFunc(func, args, ref container);
 					return e;
 				}
 			}
-			if (func == null) return new($"Function not found: {id}", file, line, lineNum);
+			if (func == null) return $"Function not found: {id}";
 		}
 
 		string funcNamespace = s2[0];
@@ -356,17 +356,17 @@ public partial class LTInterpreter {
 		if (DebugMode) Console.WriteLine($"FindAndExecFunc: looking for !{funcNamespace}->{funcClass}::{funcName}...");
 		func = GetFunc(funcNamespace, funcClass, funcName, container.DFuncs, container.IFuncs);
 		if (func != null) {
-			var e = ExecFunc(func, args, file, line, lineNum, ref container);
+			var e = ExecFunc(func, args, ref container);
 			return e;
 		}
-		return new($"Function not found: {id}", file, line, lineNum);
+		return $"Function not found: {id}";
 	}
-	public static LTError? ExecFunc(ILifetimeFunc func, string[] args, string file, string line, int lineNum, ref LTRuntimeContainer container) {
-		var (args2, e) = ParseFuncArgs(args, file, line, lineNum, ref container);
+	public static LTError? ExecFunc(ILifetimeFunc func, string[] args, ref LTRuntimeContainer container) {
+		var (args2, e) = ParseFuncArgs(args, ref container);
 		if (e != null)
 			return e;
 		if (func.AcceptsArgs < args2.Count && !func.IgnoreArgCount)
-			return new($"Too many args passed; passed {args2.Count}, expecting {func.AcceptsArgs}", file, line, lineNum);
+			return $"Too many args passed; passed {args2.Count}, expecting {func.AcceptsArgs}";
 		// fill nongiven args with null: breaking change!
 		for (int i = args2.Count; i < func.AcceptsArgs; i++)
 			args2.Add(LTVar.SimpleBlank(func.AcceptedArgs[i].type, "_arg" + i, container.Namespace, container.Class));
@@ -375,7 +375,7 @@ public partial class LTInterpreter {
 		container.LastReturnedValue = v;
 		return e2;
 	}
-	public static (List<LTVar> Vars, LTError? Error) ParseFuncArgs(string[] args, string file, string line, int lineNum, ref LTRuntimeContainer container) {
+	public static (List<LTVar> Vars, LTError? Error) ParseFuncArgs(string[] args, ref LTRuntimeContainer container) {
 		List<LTVar> parsed = [];
 		bool doingString = false;
 		bool terminatedStrProperly = false;
@@ -402,7 +402,7 @@ public partial class LTInterpreter {
 				// yes im aware i practically ripped this from FindAndExecFunc, not my fault its great
 				string s0 = arg[1..];
 				if (string.IsNullOrEmpty(s0))
-					return ([], new("Missing variable identifier", file, line, lineNum));
+					return ([], "Missing variable identifier");
 
 				string[] s1 = s0.Split("::");
 				if (s1.Length != 2) {
@@ -412,21 +412,21 @@ public partial class LTInterpreter {
 						terminatedStrProperly = true;
 						continue;
 					}
-					return ([], new($"Referenced variable not found: {arg}", file, line, lineNum));
+					return ([], $"Referenced variable not found: {arg}");
 				}
 				string[] s2 = s1[0].Split("->");
-				if (s2.Length > 2) return ([], new($"Invalid variable identifier: {arg}", file, line, lineNum));
+				if (s2.Length > 2) return ([], $"Invalid variable identifier: {arg}");
 
 				if (container.Vars.TryGetValue(ns, c, arg[1..], out var v2)) {
 					parsed.Add(v2);
 					terminatedStrProperly = true;
 				}
-				else return ([], new($"Referenced variable not found: {arg}", file, line, lineNum));
+				else return ([], $"Referenced variable not found: {arg}");
 				v2.OnValueGet?.Invoke();
 				continue;
 			}
 			else if (arg[0] == '!') {
-				var e = FindAndExecFunc(arg[1..], args.Length >= i ? args[(i+1)..] : [], file, line, lineNum, ref container);
+				var e = FindAndExecFunc(arg[1..], args.Length >= i ? args[(i+1)..] : [], ref container);
 				parsed.Add(container.LastReturnedValue!); // todo: scary to put a bang there
 				return (parsed, e);
 			}
@@ -451,7 +451,7 @@ public partial class LTInterpreter {
 		}
 			
 		if (parsed.Count != 0 && !terminatedStrProperly && parsed[^1].Type == LTVarType.str) {
-			return (parsed, new("Unterminated string", file, line, lineNum));
+			return (parsed, "Unterminated string");
 		}
 		if (DebugMode) Console.WriteLine("ParseFuncArgs: parsed " + parsed.Count + " args");
 		return (parsed, null);
