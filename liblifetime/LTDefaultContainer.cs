@@ -10,12 +10,18 @@ public partial class LTInterpreter {
 			return (null, null);
 		}
 		internal static (LTVar?, LTError?) sys_io_read_line(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleMut(LTVarType.str, "_answer", c.InputHandler(a[0].AsStr()), "sys", "io"), null);
+			=> (LTVar.SimpleMut([LTVarType.str], "_answer", c.InputHandler(a[0].AsStr()), "sys", "io"), null);
 
 		internal static (LTVar?, LTError?) sys_tools_is_null(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_ret", a[0].IsNull, "sys", "tools"), null);
-		internal static (LTVar?, LTError?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) // why is this unimplemented
-			=> (LTVar.SimpleBlank(LTVarType.obj, "_arr", "sys", "tools"), null);
+			=> (LTVar.SimpleConst([LTVarType.boolean], "_ret", a[0].IsNull, "sys", "tools"), null);
+		internal static (LTVar?, LTError?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) {
+			var str = a[0].AsStr();
+			var separator = a[1].AsStr();
+			var list = LTVar.SimpleList([LTVarType.str], "_list", "sys", "tools");
+			foreach (var s in str.Split(separator))
+				list.PushStr(s);
+			return (list, null);
+		}
 		
 		internal static (LTVar?, LTError?) sys_dev_bindns(ref LTRuntimeContainer c, LTVarCollection a) {
 			c.bindedNamespaces.Add(a[0].AsStr());
@@ -35,7 +41,7 @@ public partial class LTInterpreter {
 				return (null, "File not found: " + name);
 
 			c.Handles.Add(File.Open(name, FileMode.Open, access));
-			return (LTVar.SimpleConst(LTVarType.i32, "_handleinx", c.Handles.Count-1, "sys", "fl"), null);
+			return (LTVar.SimpleConst([LTVarType.i32], "_handleinx", c.Handles.Count-1, "sys", "fl"), null);
 		}
 
 		internal static (LTVar?, LTError?) sys_fl_open_r(ref LTRuntimeContainer c, LTVarCollection a) => Isys_fl_open(ref c, a, FileAccess.Read);
@@ -71,70 +77,70 @@ public partial class LTInterpreter {
 				content = s.ReadToEnd();
 			handle.Position = currentPos;
 
-			return (LTVar.SimpleConst(LTVarType.str, "_filecontent", content, "sys", "fl"), null);
+			return (LTVar.SimpleConst([LTVarType.str], "_filecontent", content, "sys", "fl"), null);
 		}
 		internal static (LTVar?, LTError?) sys_fl_enum_dir(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (!Directory.Exists(a[0].AsStr()))
 				return (null, $"Directory '{a[0].AsStr()}' does not exist");
-
-			return (LTVar.SimpleConst(LTVarType.obj, "_files", string.Join('\x1',
-				Directory.EnumerateFiles(a[0].AsStr()).Select(f => Path.GetFileName(f))
-			), "sys", "fl"), null);
+			var list = LTVar.SimpleList([LTVarType.str], "_files", "sys", "fl");
+			foreach (var f in Directory.EnumerateFiles(a[0].AsStr()))
+				list.PushStr(Path.GetFileName(f));
+			return (list, null);
 		}
 		
 		internal static (LTVar?, LTError?) sys_test_ret_true(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", true, "sys", "test"), null);
+			=> (LTVar.SimpleConst([LTVarType.boolean], "_v", true, "sys", "test"), null);
 		internal static (LTVar?, LTError?) sys_test_ret_false(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", false, "sys", "test"), null);
+			=> (LTVar.SimpleConst([LTVarType.boolean], "_v", false, "sys", "test"), null);
 		internal static (LTVar?, LTError?) sys_test_print_line_arr(ref LTRuntimeContainer c, LTVarCollection a) {
-			foreach (var v in a[0].AsStr().Split('\x1')) LogMsg(v, ref c, true);
+			for (int i = 0; i < a[0].CollectionLength; i++) LogMsg(a[0].AsStr(i), ref c, true);
 			return (null, null);
 		}
 
 		internal static (LTVar?, LTError?) sys_rt_lt_ver(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.str, "_ver", LTInfo.Version, "sys", "rt"), null);
+			=> (LTVar.SimpleConst([LTVarType.str], "_ver", LTInfo.Version, "sys", "rt"), null);
 		
 		internal static (LTVar?, LTError?) sys_error_get_message(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
-			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Message, "sys", "error"), null);
+			return (LTVar.SimpleConst([LTVarType.str], "_msg", c.caughtError.Message, "sys", "error"), null);
 		}
 		internal static (LTVar?, LTError?) sys_error_get_line_num(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
-			return (LTVar.SimpleConst(LTVarType.i32, "_msg", c.caughtError.Line.Number, "sys", "error"), null);
+			return (LTVar.SimpleConst([LTVarType.i32], "_msg", c.caughtError.Line.Number, "sys", "error"), null);
 		}
 		internal static (LTVar?, LTError?) sys_error_get_line_content(ref LTRuntimeContainer c, LTVarCollection a) {
 			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
-			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Line.Content, "sys", "error"), null);
+			return (LTVar.SimpleConst([LTVarType.str], "_msg", c.caughtError.Line.Content, "sys", "error"), null);
 		}
 	}
 	public static LTRuntimeContainer DefaultContainer() => LTRuntimeContainer.Create([
 		// class: !sys->io
-		new("print", "sys", "io", LTVarType.obj, LTVarAccess.Public, [], true, _.sys_io_print),
-		new("print_line", "sys", "io", LTVarType.obj, LTVarAccess.Public, [], true, _.sys_io_print_line),
-		new("read_line", "sys", "io", LTVarType.str, LTVarAccess.Public, [(LTVarType.str, "question")], false, _.sys_io_read_line),
+		new("print", "sys", "io", [LTVarType.obj], LTVarAccess.Public, [], true, _.sys_io_print),
+		new("print_line", "sys", "io", [LTVarType.obj], LTVarAccess.Public, [], true, _.sys_io_print_line),
+		new("read_line", "sys", "io", [LTVarType.str], LTVarAccess.Public, [([LTVarType.str], "question")], false, _.sys_io_read_line),
 		// class: !sys->tools
-		new("is_null", "sys", "tools", LTVarType.boolean, LTVarAccess.Public, [(LTVarType.obj, "object")], false, _.sys_tools_is_null),
-		new("split_str", "sys", "tools", LTVarType.obj, LTVarAccess.Public, [(LTVarType.str, "string"), (LTVarType.str, "separator")], false, _.sys_tools_split_str),
-		new("create_array", "sys", "tools", LTVarType.obj, LTVarAccess.Public, [], true, _.sys_tools_split_str),
+		new("is_null", "sys", "tools", [LTVarType.boolean], LTVarAccess.Public, [([LTVarType.obj], "object")], false, _.sys_tools_is_null),
+		new("split_str", "sys", "tools", [LTVarType.list, LTVarType.str], LTVarAccess.Public, [([LTVarType.str], "string"), ([LTVarType.str], "separator")], false, _.sys_tools_split_str),
+		//new("create_array", "sys", "tools", [LTVarType.obj], LTVarAccess.Public, [], true, _.sys_tools_split_str),
 		// class: !sys->dev
-		new("bindns", "sys", "dev", LTVarType.obj, LTVarAccess.Public, [(LTVarType.str, "namespace")], false, _.sys_dev_bindns),
-		new("unbindns", "sys", "dev", LTVarType.obj, LTVarAccess.Public, [(LTVarType.str, "namespace")], false, _.sys_dev_unbindns),
+		new("bindns", "sys", "dev", [LTVarType.obj], LTVarAccess.Public, [([LTVarType.str], "namespace")], false, _.sys_dev_bindns),
+		new("unbindns", "sys", "dev", [LTVarType.obj], LTVarAccess.Public, [([LTVarType.str], "namespace")], false, _.sys_dev_unbindns),
 		// class: !sys->fl
-		new("open_r", "sys", "fl", LTVarType.i32, LTVarAccess.Public, [(LTVarType.str, "filename")], false, _.sys_fl_open_r),
-		new("open_w", "sys", "fl", LTVarType.i32, LTVarAccess.Public, [(LTVarType.str, "filename")], false, _.sys_fl_open_w),
-		new("open_rw", "sys", "fl", LTVarType.i32, LTVarAccess.Public, [(LTVarType.str, "filename")], false, _.sys_fl_open_rw),
-		new("close", "sys", "fl", LTVarType.obj, LTVarAccess.Public, [(LTVarType.i32, "handle")], false, _.sys_fl_close),
-		new("read_as_str", "sys", "fl", LTVarType.str, LTVarAccess.Public, [(LTVarType.i32, "handle")], false,  _.sys_fl_read_as_str),
-		new("enum_dir", "sys", "fl", LTVarType.obj, LTVarAccess.Public, [(LTVarType.str, "path")], false, _.sys_fl_enum_dir),
+		new("open_r", "sys", "fl", [LTVarType.i32], LTVarAccess.Public, [([LTVarType.str], "filename")], false, _.sys_fl_open_r),
+		new("open_w", "sys", "fl", [LTVarType.i32], LTVarAccess.Public, [([LTVarType.str], "filename")], false, _.sys_fl_open_w),
+		new("open_rw", "sys", "fl", [LTVarType.i32], LTVarAccess.Public, [([LTVarType.str], "filename")], false, _.sys_fl_open_rw),
+		new("close", "sys", "fl", [LTVarType.obj], LTVarAccess.Public, [([LTVarType.i32], "handle")], false, _.sys_fl_close),
+		new("read_as_str", "sys", "fl", [LTVarType.str], LTVarAccess.Public, [([LTVarType.i32], "handle")], false,  _.sys_fl_read_as_str),
+		new("enum_dir", "sys", "fl", [LTVarType.list, LTVarType.str], LTVarAccess.Public, [([LTVarType.str], "path")], false, _.sys_fl_enum_dir),
 		// class: !sys->test
-		new("ret_true", "sys", "test", LTVarType.boolean, LTVarAccess.Public, [], false, _.sys_test_ret_true),
-		new("ret_false", "sys", "test", LTVarType.boolean, LTVarAccess.Public, [], false, _.sys_test_ret_false),
-		new("print_line_arr", "sys", "test", LTVarType.obj, LTVarAccess.Public, [(LTVarType.obj, "arr")], false, _.sys_test_print_line_arr),
+		new("ret_true", "sys", "test", [LTVarType.boolean], LTVarAccess.Public, [], false, _.sys_test_ret_true),
+		new("ret_false", "sys", "test", [LTVarType.boolean], LTVarAccess.Public, [], false, _.sys_test_ret_false),
+		new("print_line_arr", "sys", "test", [LTVarType.obj], LTVarAccess.Public, [([LTVarType.list, LTVarType.str], "arr")], false, _.sys_test_print_line_arr),
 		// class: !sys->rt
-		new("lt_ver", "sys", "rt", LTVarType.str, LTVarAccess.Public, [], false, _.sys_rt_lt_ver),
+		new("lt_ver", "sys", "rt", [LTVarType.str], LTVarAccess.Public, [], false, _.sys_rt_lt_ver),
 		// class: !sys->error
-		new("get_message", "sys", "error", LTVarType.str, LTVarAccess.Public, [], false, _.sys_error_get_message),
-		new("get_line_num", "sys", "error", LTVarType.i32, LTVarAccess.Public, [], false, _.sys_error_get_line_num),
-		new("get_line_content", "sys", "error", LTVarType.str, LTVarAccess.Public, [], false, _.sys_error_get_line_content),
+		new("get_message", "sys", "error", [LTVarType.str], LTVarAccess.Public, [], false, _.sys_error_get_message),
+		new("get_line_num", "sys", "error", [LTVarType.i32], LTVarAccess.Public, [], false, _.sys_error_get_line_num),
+		new("get_line_content", "sys", "error", [LTVarType.str], LTVarAccess.Public, [], false, _.sys_error_get_line_content),
 	], []);
 }
