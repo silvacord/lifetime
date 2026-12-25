@@ -23,6 +23,19 @@ public class LTVarTypeComplex {
 	public override string ToString() {
 		return LTVar.TypeToStr(Primary) + (Inner.Count > 0 ? "[" + string.Join(',', Inner.Select(t => t.ToString())) + "]" : "");
 	}
+
+	public static bool Matches(LTVarTypeComplex a, LTVarTypeComplex b, bool ignoreInnerIfBlank = false) {
+		if (a.Primary != b.Primary) return false;
+		if (a.Primary == LTVarType.list) {
+			if (ignoreInnerIfBlank && (a.Inner.Count == 0 || b.Inner.Count == 0)) return true;
+			if (a.Inner.Count != b.Inner.Count) return false;
+			for (int i = 0; i < a.Inner.Count; i++) {
+				if (!a.Inner[i].Matches(b.Inner[i], ignoreInnerIfBlank)) return false;
+			}
+		}
+		return true;
+	}
+	public bool Matches(LTVarTypeComplex other, bool ignoreInnerIfBlank = false) => Matches(this, other, ignoreInnerIfBlank);
 }
 
 public enum LTVarAccess { Public, Private }
@@ -197,6 +210,7 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 	public void PushNull() {
 		val.valueList.Add(new());
 	}
+	public void PushVar(LTVar v) => val.valueList.Add(v.val);
 
 	public void PopAt(int index) => val.valueList.RemoveAt(index);
 

@@ -150,16 +150,15 @@ public partial class LTInterpreter {
 					var (val, e) = ParseFuncArgs(ln[3..], ref container);
 					if (e != null && !ThrowError(e, ref container, ref sw))
 						return false;
-					if (val.Count != 1) {
-						if (!ThrowError($"Invalid value: {string.Join(' ', ln[3..])}", ref container, ref sw))
-							return false;
-					}
+					if (val.Count != 1 && !ThrowError($"Invalid value: {string.Join(' ', ln[3..])}", ref container, ref sw))
+						return false;
 					var (type, e2) = KeywordToVarType(ln[1]);
 					if (e2 != null && !ThrowError(e2, ref container, ref sw))
 						return false;
+					if (!type!.Matches(val[0].Type, true) && !ThrowError($"Type mismatch (variable is defined as {type} but expression has a type of {val[0].Type})", ref container, ref sw))
+						return false;
 					val[0].Constant = false;
 					val[0].Name = ln[2];
-					val[0].Type = type!;
 					val[0].Namespace = container.Namespace;
 					val[0].Class = container.Class;
 					container.Vars.Add(val[0]);
@@ -276,8 +275,8 @@ public partial class LTInterpreter {
 		}
 		miniLines = [..a];
 		var finalLines = miniLines
-			.Where(x => x.Item1.Length != 0)
-			.Select(x => (x.Item1.Split('#')[0].TrimEnd(), x.Item2, x.Item3));
+			.Select(x => (x.Item1.Split('#')[0].TrimEnd(), x.Item2, x.Item3))
+			.Where(x => x.Item1.Length != 0);
 		return (finalLines.Select(x => x.Item1).ToList(), finalLines.Select(x => (x.Item2, x.Item3)).ToList());
 	}
 
@@ -374,11 +373,18 @@ public partial class LTInterpreter {
 	}
 	public static (List<LTVar> Vars, LTError? Error) ParseFuncArgs(string[] args, ref LTRuntimeContainer container) {
 		List<LTVar> parsed = [];
+		string? listItems = null;
 		bool doingString = false;
 		bool terminatedStrProperly = false;
 		foreach ((string arg, int i) in args.Select((a, b) => (a, b))) {
-			if (DebugMode) Console.WriteLine("ParseFuncArgs: parsing " + arg);
-			if (arg[0] == '"' && !doingString) {
+			if (DebugMode) Console.WriteLine($"ParseFuncArgs: parsing {arg} - listItems = '{listItems}', doingString = {doingString}");
+			if (arg[0] == '[') {
+				if (listItems == null) {
+					parsed.Add(LTVar.SimpleBlank(new(LTVarType.list, []), "arg" + parsed.Count, container.Namespace, container.Class, true));
+					listItems = "";
+				}
+			}
+			else if (arg[0] == '"' && !doingString && listItems == null) {
 				doingString = true;
 				terminatedStrProperly = false;
 				string s = "";
@@ -430,13 +436,51 @@ public partial class LTInterpreter {
 			else if (DebugMode && !doingString)
 				Console.WriteLine($"ParseFuncArgs: unknown arg prefix {arg[0]}, gonna parse differently");
 
-			if (doingString)
-				if (arg[^1] == '"') {
-					parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg[..^1]);
+			if (listItems != null) {
+				if (DebugMode)
+					Console.WriteLine($"ParseFuncArgs: pushing '{arg}' to the list str");
+				var end = arg.LastIndexOf(']');
+				if (end != -1) {
+					listItems += arg[..end];
+					listItems = listItems[1..];
+					List<string> actualItemStrs = [""];
+					bool inStrInList = false;
+					foreach (char c in listItems) {
+						if (c == ';' && !inStrInList) actualItemStrs.Add("");
+						else actualItemStrs[^1] += c;
+						if (c == '"') inStrInList = !inStrInList;
+					}
+					LTVarTypeComplex? determinedInnerType = null;
+					if (DebugMode)
+						Console.WriteLine($"ParseFuncArgs: okay lets see how this nested call puts up with {string.Join(';', actualItemStrs)}");
+					foreach (var s in actualItemStrs) {
+						var s2 = s.Trim();
+						if (s2.Length == 0) continue;
+						(var itemList, var listErr) = ParseFuncArgs(s2.Split(' '), ref container);
+						if (listErr != null)
+							return (parsed, listErr);
+						if (itemList.Count != 1)
+							return (parsed, $"Invalid amount of items in one slot (expected 1 but got {itemList.Count})");
+						determinedInnerType ??= itemList[0].Type;
+						if (!itemList[0].Type.Matches(determinedInnerType))
+							return (parsed, $"Type mismatch in list expression (inner type is {determinedInnerType}, but got {itemList[0].Type})");
+						parsed[^1].PushVar(itemList[0]);
+					}
+					if (determinedInnerType != null)
+						parsed[^1].Type.Inner = [determinedInnerType];
+					listItems = null;
+				}
+				else listItems += arg + " ";
+			}
+			else if (doingString) {
+				var end = arg.LastIndexOf('"');
+				if (end != -1) {
+					parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg[..end]);
 					doingString = false;
 					terminatedStrProperly = true;
 				}
 				else parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg);
+			}
 			else if (int.TryParse(arg, out int n))
 				parsed.Add(LTVar.SimpleMut(LTVarType.i32, "arg" + parsed.Count, n, container.Namespace, container.Class));
 			else if (bool.TryParse(arg, out bool b))
@@ -491,9 +535,11 @@ public partial class LTInterpreter {
 		int inBrackets = 0;
 		foreach (char c in brackets) {
 			if (c == '[') inBrackets++;
+			if (c == ']') inBrackets--;
 			if (c == ',' && inBrackets == 0) bracketsSplit.Add("");
 			else bracketsSplit[^1] += c;
 		}
+		if (DebugMode) Console.WriteLine($"StrToInnerType: Parsing inner types {string.Join(" AND ", bracketsSplit)}");
 		var bracketsParsed = bracketsSplit.Select(KeywordToVarType);
 		var fuck = bracketsParsed.FirstOrDefault(p => p.Item2 != null);
 		if (fuck != default) return ([], fuck.Item2);
@@ -501,6 +547,7 @@ public partial class LTInterpreter {
 	}
 
 	public static (LTVarTypeComplex?, LTError?) KeywordToVarType(string v) {
+		if (DebugMode) Console.WriteLine($"KeywordToVarType: hi guys today we are checjing out the true meaning of {v}");
 		//List<(string Name, bool TypeDef)> classList = [];
 		//(string Name, bool TypeDef) clazz = ("", false);
 		if (v.Length > 4 && v[..4] == "list") {

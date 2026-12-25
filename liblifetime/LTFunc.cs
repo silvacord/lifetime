@@ -64,7 +64,7 @@ public class LTDefinedFunc : LTInternalFunc {
 			container._class = funcClass;
 			for (int i = 0; i < args.Count; i++) {
 				var arg = args[i];
-				if (!ignoreArgCount && arg.Type != acceptedArgs[i].type) 
+				if (!ignoreArgCount && !arg.Type.Matches(acceptedArgs[i].type)) 
 					return (null, $"Type mismatch for argument {acceptedArgs[i].name} (expecting {acceptedArgs[i].type}, got {arg.Type})");
 				arg.Namespace = funcNamespace;
 				arg.Class = funcClass;
