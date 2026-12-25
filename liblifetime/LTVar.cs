@@ -7,14 +7,30 @@ public enum LTVarType {
 	list,
 }
 
+public class LTVarTypeComplex {
+	public LTVarType Primary;
+	public List<LTVarTypeComplex> Inner;
+	public LTVarTypeComplex(LTVarType primary) {
+		Primary = primary;
+		Inner = [];
+	}
+	public LTVarTypeComplex(LTVarType primary, List<LTVarTypeComplex> inner) {
+		Primary = primary;
+		Inner = inner;
+	}
+	public static implicit operator LTVarTypeComplex(LTVarType type) => new(type);
+
+	public override string ToString() {
+		return LTVar.TypeToStr(Primary) + (Inner.Count > 0 ? "[" + string.Join(", ", Inner.Select(t => t.ToString())) + "]" : "");
+	}
+}
+
 public enum LTVarAccess { Public, Private }
 public interface ILifetimeVar : ICloneable {
 	public string Name { get; set; }
 	public string Namespace { get; set; }
 	public string Class { get; set; }
-	[Obsolete("Use .Types instead.")]
-	public LTVarType Type { get; }
-	public List<LTVarType> Types { get; set; }
+	public LTVarTypeComplex Type { get; set; }
 	public bool Constant { get; set; }
 	public bool IsNull { get; }
 	public LTVarAccess Access { get; init; }
@@ -37,7 +53,7 @@ public interface ILifetimeVar : ICloneable {
 	public void PopAt(int index);
 }
 
-public class LTVar(string name, string varNamespace, string varClass, List<LTVarType> varTypes, bool isConstant, LTVarAccess access) : ILifetimeVar {
+public class LTVar(string name, string varNamespace, string varClass, LTVarTypeComplex varType, bool isConstant, LTVarAccess access) : ILifetimeVar {
 	public class LTVarValue
 	{
 		internal string valueStr = "";
@@ -48,8 +64,7 @@ public class LTVar(string name, string varNamespace, string varClass, List<LTVar
 	public string Name { get; set; } = name;
 	public string Namespace { get; set; } = varNamespace;
 	public string Class { get; set; } = varClass;
-	public LTVarType Type => Types[0];
-	public List<LTVarType> Types { get; set; } = varTypes;
+	public LTVarTypeComplex Type { get; set; } = varType;
 	public int CollectionLength => val.valueList.Count;
 	public bool Constant { get; set; } = isConstant;
 	public bool IsNull => !val.hasValue;
@@ -58,53 +73,67 @@ public class LTVar(string name, string varNamespace, string varClass, List<LTVar
 	public Action? OnValueSet { get; set; } = null;
 	internal LTVarValue val = new();
 
-	public static LTVar SimpleMut(List<LTVarType> types, string name, string value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, types, false, LTVarAccess.Public);
+	public static string? TypeToStr(LTVarType v)
+		=> v switch {
+			LTVarType.i8 => "int8",
+			LTVarType.i16 => "int16",
+			LTVarType.i32 => "int32",
+			LTVarType.i64 => "int64",
+			LTVarType.u8 => "uint8",
+			LTVarType.u16 => "uint16",
+			LTVarType.u32 => "uint32",
+			LTVarType.u64 => "uint64",
+			LTVarType.str => "str",
+			LTVarType.list => "list",
+			LTVarType.boolean => "bool",
+			LTVarType.obj => "obj",
+			_ => null
+		};
+
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, string value, string _namespace, string _class) {
+		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
 		v.AssignStr(value);
 		return v;
 	}
-	public static LTVar SimpleMut(List<LTVarType> types, string name, long value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, types, false, LTVarAccess.Public);
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, long value, string _namespace, string _class) {
+		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
 		v.AssignInt(value);
 		return v;
 	}
-	public static LTVar SimpleMut(List<LTVarType> types, string name, ulong value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, types, false, LTVarAccess.Public);
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, ulong value, string _namespace, string _class) {
+		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
 		v.AssignUInt(value);
 		return v;
 	}
-	public static LTVar SimpleMut(List<LTVarType> types, string name, bool value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, types, false, LTVarAccess.Public);
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, bool value, string _namespace, string _class) {
+		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
 		v.AssignBool(value);
 		return v;
 	}
 
-	public static LTVar SimpleConst(List<LTVarType> types, string name, string value, string _namespace, string _class) {
-		LTVar v = SimpleMut(types, name, value, _namespace, _class);
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, string value, string _namespace, string _class) {
+		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
 	}
-	public static LTVar SimpleConst(List<LTVarType> types, string name, long value, string _namespace, string _class) {
-		LTVar v = SimpleMut(types, name, value, _namespace, _class);
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, long value, string _namespace, string _class) {
+		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
 	}
-	public static LTVar SimpleConst(List<LTVarType> types, string name, ulong value, string _namespace, string _class) {
-		LTVar v = SimpleMut(types, name, value, _namespace, _class);
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, ulong value, string _namespace, string _class) {
+		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
 	}
-	public static LTVar SimpleConst(List<LTVarType> types, string name, bool value, string _namespace, string _class) {
-		LTVar v = SimpleMut(types, name, value, _namespace, _class);
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, bool value, string _namespace, string _class) {
+		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
 	}
 
-	public static LTVar SimpleList(List<LTVarType> listValueTypes, string name, string _namespace, string _class) {
-		return new(name, _namespace, _class, [LTVarType.list, ..listValueTypes], false, LTVarAccess.Public);
-	}
-	public static LTVar SimpleBlank(List<LTVarType> types, string name, string _namespace, string _class) {
-		return new(name, _namespace, _class, types, false, LTVarAccess.Public);
+	public static LTVar SimpleBlank(LTVarTypeComplex type, string name, string _namespace, string _class, bool forceDefaultValue = false) {
+		return new(name, _namespace, _class, type, forceDefaultValue, LTVarAccess.Public);
 	}
 
 	public long? AsInt(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueInt : null) : (IsNull ? null : val.valueInt);

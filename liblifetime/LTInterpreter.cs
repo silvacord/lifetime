@@ -8,7 +8,7 @@ public partial class LTInterpreter {
 	public static bool DebugMode = false;
 
 	public class FuncProps {
-		public List<LTVarType> fn_types = [LTVarType.obj];
+		public LTVarTypeComplex fn_type = LTVarType.obj;
 		public string fn_name = "";
 		public List<string> fn_args = [];
 		public List<(string miniLine, int ogInx, string ogLine)> fn_src = [];
@@ -73,7 +73,7 @@ public partial class LTInterpreter {
 							container.tempFuncState.fn_name,
 							container.Namespace,
 							container.Class,
-							container.tempFuncState.fn_types,
+							container.tempFuncState.fn_type,
 							LTVarAccess.Public,
 							fnArgs,
 							false,
@@ -154,12 +154,12 @@ public partial class LTInterpreter {
 						if (!ThrowError($"Invalid value: {string.Join(' ', ln[3..])}", ref container, ref sw))
 							return false;
 					}
-					var (types, e2) = KeywordToVarType(ln[1]);
+					var (type, e2) = KeywordToVarType(ln[1]);
 					if (e2 != null && !ThrowError(e2, ref container, ref sw))
 						return false;
 					val[0].Constant = false;
 					val[0].Name = ln[2];
-					val[0].Types = types!;
+					val[0].Type = type!;
 					val[0].Namespace = container.Namespace;
 					val[0].Class = container.Class;
 					container.Vars.Add(val[0]);
@@ -170,11 +170,11 @@ public partial class LTInterpreter {
 						if (!ThrowError("Missing function type and/or name", ref container, ref sw))
 							return false;
 					}
-					var (vartypes, emsg) = KeywordToVarType(ln[1]);
+					var (vartype, emsg) = KeywordToVarType(ln[1]);
 					if (emsg != null && !ThrowError(emsg, ref container, ref sw))
 						return false;
 					container.tempFuncState = new() {
-						fn_types = vartypes ?? [LTVarType.obj],
+						fn_type = vartype!,
 						fn_name = ln[2],
 						fn_args = ln.Length > 3 ? ln[3..].ToList() : [],
 						fn_src = [],
@@ -366,7 +366,7 @@ public partial class LTInterpreter {
 			return $"Too many args passed; passed {args2.Count}, expecting {func.AcceptsArgs}";
 		// fill nongiven args with null: breaking change!
 		for (int i = args2.Count; i < func.AcceptsArgs; i++)
-			args2.Add(LTVar.SimpleBlank(func.AcceptedArgs[i].types, "_arg" + i, container.Namespace, container.Class));
+			args2.Add(LTVar.SimpleBlank(func.AcceptedArgs[i].type, "_arg" + i, container.Namespace, container.Class));
 
 		var (v, e2) = func.Call(ref container, new(args2));
 		container.LastReturnedValue = v;
@@ -388,7 +388,7 @@ public partial class LTInterpreter {
 					terminatedStrProperly = true;
 				}
 				else s = arg.Length > 1 ? arg[1..] : "";
-				parsed.Add(LTVar.SimpleMut([LTVarType.str], "arg" + parsed.Count, s, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.str, "arg" + parsed.Count, s, container.Namespace, container.Class));
 				continue;
 			}
 			else if (arg[0] == '$') {
@@ -438,16 +438,16 @@ public partial class LTInterpreter {
 				}
 				else parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg);
 			else if (int.TryParse(arg, out int n))
-				parsed.Add(LTVar.SimpleMut([LTVarType.i32], "arg" + parsed.Count, n, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.i32, "arg" + parsed.Count, n, container.Namespace, container.Class));
 			else if (bool.TryParse(arg, out bool b))
-				parsed.Add(LTVar.SimpleMut([LTVarType.boolean], "arg" + parsed.Count, b, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.boolean, "arg" + parsed.Count, b, container.Namespace, container.Class));
 			else {
 				LogWarning($"Unable to parse {arg} as a str, returning it as an obj", ref container);
-				parsed.Add(LTVar.SimpleMut([LTVarType.obj], "arg" + parsed.Count, arg, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.obj, "arg" + parsed.Count, arg, container.Namespace, container.Class));
 			}
 		}
 			
-		if (parsed.Count != 0 && !terminatedStrProperly && parsed[^1].Type == LTVarType.str) {
+		if (parsed.Count != 0 && !terminatedStrProperly && parsed[^1].Type.Primary == LTVarType.str) {
 			return (parsed, "Unterminated string");
 		}
 		if (DebugMode) Console.WriteLine("ParseFuncArgs: parsed " + parsed.Count + " args");
@@ -455,7 +455,7 @@ public partial class LTInterpreter {
 	}
 
 	// todo: this function relies heavily on linq-based syntactical sugar, no idea if that's a good thing or not
-	public static ((List<LTVarType> Types, string Name)[] Args, LTError? Error) ParseFuncDefArgs(string[] args) {
+	public static ((LTVarTypeComplex Types, string Name)[] Args, LTError? Error) ParseFuncDefArgs(string[] args) {
 		args = args.Where(a => a.Length != 0).ToArray();
 		if (args.Length == 0) return ([], null);
 
@@ -479,7 +479,7 @@ public partial class LTInterpreter {
 		return null;
 	}
 
-	public static (List<LTVarType>?, LTError?) KeywordToVarType(string v) {
+	public static (LTVarTypeComplex?, LTError?) KeywordToVarType(string v) {
 		//List<(string Name, bool TypeDef)> classList = [];
 		//(string Name, bool TypeDef) clazz = ("", false);
 		if (v.Length > 4 && v[..4] == "list") {
@@ -491,21 +491,22 @@ public partial class LTInterpreter {
 				Console.WriteLine($"WARNING: provided more than 2 types in '{v}', ignoring all types after the first 2");
 			var innerType = KeywordToVarType(s[1]);
 			if (innerType.Item2 != null) return (null, innerType.Item2);
-			return ([LTVarType.list, innerType.Item1![0]], null);
+			return (new(LTVarType.list, [innerType.Item1!.Primary]), null);
 		}
 		//else if ((clazz = classList.FirstOrDefault(c => c.Name == v && c.TypeDef)) != default) { ... }
 		else {
 			return v switch {
-				"int8" => ([LTVarType.i8], null),
-				"int16" => ([LTVarType.i16], null),
-				"int32" => ([LTVarType.i32], null),
-				"int64" => ([LTVarType.i64], null),
-				"uint8" => ([LTVarType.u8], null),
-				"uint16" => ([LTVarType.u16], null),
-				"uint32" => ([LTVarType.u32], null),
-				"uint64" => ([LTVarType.u64], null),
-				"str" => ([LTVarType.str], null),
-				"obj" => ([LTVarType.obj], null),
+				"int8" => (LTVarType.i8, null),
+				"int16" => (LTVarType.i16, null),
+				"int32" => (LTVarType.i32, null),
+				"int64" => (LTVarType.i64, null),
+				"uint8" => (LTVarType.u8, null),
+				"uint16" => (LTVarType.u16, null),
+				"uint32" => (LTVarType.u32, null),
+				"uint64" => (LTVarType.u64, null),
+				"str" => (LTVarType.str, null),
+				"bool" => (LTVarType.boolean, null),
+				"obj" => (LTVarType.obj, null),
 				_ => (null, "Invalid type " + v)
 			};
 		}
