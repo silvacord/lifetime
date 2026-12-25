@@ -21,7 +21,7 @@ public class LTVarTypeComplex {
 	public static implicit operator LTVarTypeComplex(LTVarType type) => new(type);
 
 	public override string ToString() {
-		return LTVar.TypeToStr(Primary) + (Inner.Count > 0 ? "[" + string.Join(", ", Inner.Select(t => t.ToString())) + "]" : "");
+		return LTVar.TypeToStr(Primary) + (Inner.Count > 0 ? "[" + string.Join(',', Inner.Select(t => t.ToString())) + "]" : "");
 	}
 }
 

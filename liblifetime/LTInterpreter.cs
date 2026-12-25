@@ -479,19 +479,36 @@ public partial class LTInterpreter {
 		return null;
 	}
 
+	public static (List<LTVarTypeComplex>? types, LTError? error) StrToInnerTypes(string v) {
+		if (v[0] != '[')
+			return (null, "Expected [ after primary type");
+		if (v[^1] != ']')
+			return (null, "Expected ] after inner type(s)");
+		var brackets = v[1..^1];
+		if (brackets == null || brackets.Length == 0)
+			return (null, "Expected inner type(s)");
+		List<string> bracketsSplit = [""];
+		int inBrackets = 0;
+		foreach (char c in brackets) {
+			if (c == '[') inBrackets++;
+			if (c == ',' && inBrackets == 0) bracketsSplit.Add("");
+			else bracketsSplit[^1] += c;
+		}
+		var bracketsParsed = bracketsSplit.Select(KeywordToVarType);
+		var fuck = bracketsParsed.FirstOrDefault(p => p.Item2 != null);
+		if (fuck != default) return ([], fuck.Item2);
+		return (bracketsParsed.Select(t => t.Item1!).ToList(), null);
+	}
+
 	public static (LTVarTypeComplex?, LTError?) KeywordToVarType(string v) {
 		//List<(string Name, bool TypeDef)> classList = [];
 		//(string Name, bool TypeDef) clazz = ("", false);
 		if (v.Length > 4 && v[..4] == "list") {
-			// list:[other type], can even be list:list:[another type]
-			var s = v.Split(':');
-			if (s.Length < 2)
-				return (null, "Expected inner list type (written like list:str or list:obj)");
-			if (s.Length > 2 && DebugMode)
-				Console.WriteLine($"WARNING: provided more than 2 types in '{v}', ignoring all types after the first 2");
-			var innerType = KeywordToVarType(s[1]);
-			if (innerType.Item2 != null) return (null, innerType.Item2);
-			return (new(LTVarType.list, [innerType.Item1!.Primary]), null);
+			// list[<type>], can even be list[list[<type>]]
+			(var innerTypes, var err) = StrToInnerTypes(v[4..]);
+			if (err != null) return (null, err);
+			if (innerTypes!.Count > 1) return (null, $"list only expects 1 inner type (specified {innerTypes.Count})");
+			return (new(LTVarType.list, innerTypes), null);
 		}
 		//else if ((clazz = classList.FirstOrDefault(c => c.Name == v && c.TypeDef)) != default) { ... }
 		else {
@@ -507,7 +524,7 @@ public partial class LTInterpreter {
 				"str" => (LTVarType.str, null),
 				"bool" => (LTVarType.boolean, null),
 				"obj" => (LTVarType.obj, null),
-				_ => (null, "Invalid type " + v)
+				_ => (null, $"Invalid type '{v}'")
 			};
 		}
 	}
