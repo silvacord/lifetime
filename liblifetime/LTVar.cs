@@ -5,6 +5,7 @@ public enum LTVarType {
 	i8, i16, i32, i64,
 	u8, u16, u32, u64,
 	list,
+	f32, f64,
 }
 
 public class LTVarTypeComplex {
@@ -51,15 +52,18 @@ public interface ILifetimeVar : ICloneable {
 	public Action? OnValueSet { get; set; }
 	public long? AsInt(int index = -1);
 	public ulong? AsUInt(int index = -1);
+	public double? AsFloat(int index = -1);
 	public string? AsStr(int index = -1);
 	public bool? AsBool(int index = -1);
 	public void AssignInt(long i, int index = -1);
 	public void AssignUInt(ulong u, int index = -1);
+	public void AssignFloat(double d, int index = -1);
 	public void AssignStr(string s, int index = -1);
 	public void AssignBool(bool b, int index = -1);
 	public void AssignNull(int index = -1);
 	public void PushInt(long i);
 	public void PushUInt(ulong u);
+	public void PushFloat(double d);
 	public void PushStr(string s);
 	public void PushBool(bool b);
 	public void PushNull();
@@ -71,6 +75,7 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 	{
 		internal string valueStr = "";
 		internal long valueInt = 0L;
+		internal double valueFloat = 0.0;
 		internal List<LTVarValue> valueList = [];
 		internal bool hasValue = false;
 	}
@@ -98,6 +103,8 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 			LTVarType.u64 => "uint64",
 			LTVarType.str => "str",
 			LTVarType.list => "list",
+			LTVarType.f32 => "float32",
+			LTVarType.f64 => "float64",
 			LTVarType.boolean => "bool",
 			LTVarType.obj => "obj",
 			_ => null
@@ -169,6 +176,17 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 		val.valueInt = (long)u;
 		val.hasValue = true;
 	}
+	
+	public double? AsFloat(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueFloat : null) : (IsNull ? null : val.valueFloat);
+	public void AssignFloat(double d, int index = -1) {
+		if (index != -1) {
+			val.valueList[index].valueFloat = d;
+			val.valueList[index].hasValue = true;
+			return;
+		}
+		val.valueFloat = d;
+		val.hasValue = true;
+	}
 	public string? AsStr(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueStr : null) : (IsNull ? null : val.valueStr);
 	public void AssignStr(string s, int index = -1) {
 		if (index != -1) {
@@ -197,6 +215,10 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 	}
 	public void PushUInt(ulong u) {
 		val.valueList.Add(new() { valueInt = (long)u });
+		val.valueList[^1].hasValue = true;
+	}
+	public void PushFloat(double d) {
+		val.valueList.Add(new() { valueFloat = d } );
 		val.valueList[^1].hasValue = true;
 	}
 	public void PushStr(string s) {

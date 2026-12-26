@@ -497,6 +497,11 @@ public partial class LTInterpreter {
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
 				if (opCErr != null) return (parsed, opCErr);
 			}
+			else if (double.TryParse(arg, out double d)) {
+				parsed.Add(LTVar.SimpleMut(LTVarType.f64, "arg" + parsed.Count, n, container.Namespace, container.Class));
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				if (opCErr != null) return (parsed, opCErr);
+			}
 			else if (bool.TryParse(arg, out bool b)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.boolean, "arg" + parsed.Count, b, container.Namespace, container.Class));
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
@@ -683,6 +688,8 @@ public partial class LTInterpreter {
 				"uint64" => (LTVarType.u64, null),
 				"str" => (LTVarType.str, null),
 				"bool" => (LTVarType.boolean, null),
+				"float32" => (LTVarType.f32, null),
+				"float64" => (LTVarType.f64, null),
 				"obj" => (LTVarType.obj, null),
 				_ => (null, $"Invalid type '{v}'")
 			};
