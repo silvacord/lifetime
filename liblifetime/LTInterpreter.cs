@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace Kitbox.Lifetime;
 
@@ -492,12 +493,12 @@ public partial class LTInterpreter {
 				}
 				else parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg);
 			}
-			else if (int.TryParse(arg, out int n)) {
+			else if (int.TryParse(arg, CultureInfo.InvariantCulture, out int n)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.i32, "arg" + parsed.Count, n, container.Namespace, container.Class));
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
 				if (opCErr != null) return (parsed, opCErr);
 			}
-			else if (double.TryParse(arg, out double d)) {
+			else if (double.TryParse(arg, CultureInfo.InvariantCulture, out double d)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.f64, "arg" + parsed.Count, n, container.Namespace, container.Class));
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
 				if (opCErr != null) return (parsed, opCErr);

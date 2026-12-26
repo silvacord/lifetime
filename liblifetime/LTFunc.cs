@@ -35,15 +35,18 @@ public class LTInternalFunc(
 
 	public long? AsInt(int index = -1) => default;
 	public ulong? AsUInt(int index = -1) => default;
+	public double? AsFloat(int index = -1) => null;
 	public string? AsStr(int index = -1) => null;
 	public bool? AsBool(int index = -1) => null;
 	public void AssignInt(long i, int index = -1) {}
 	public void AssignUInt(ulong u, int index = -1) {}
+	public void AssignFloat(double f, int index = -1) {}
 	public void AssignStr(string s, int index = -1) {}
 	public void AssignBool(bool b, int index = -1) {}
 	public void AssignNull(int index = -1) {}
 	public void PushInt(long i) {}
 	public void PushUInt(ulong u) {}
+	public void PushFloat(double d) {}
 	public void PushStr(string s) {}
 	public void PushBool(bool b) {}
 	public void PushNull() {}
