@@ -378,7 +378,7 @@ public partial class LTInterpreter {
 		LTError? opCErr = null;
 		foreach ((string arg, int i) in args.Select((a, b) => (a, b))) {
 			if (DebugMode) Console.WriteLine($"ParseFuncArgs: parsing {arg} - listItems = '{listItems}', doingString = {doingString}");
-			if (arg == "<-" || arg == "+") {
+			if (arg == "<-" || arg == "+" || arg == "-" || arg == "*" || arg == "/") {
 				operand = arg;
 				continue;
 			}
@@ -548,6 +548,53 @@ public partial class LTInterpreter {
 			}
 			else
 				return $"Cannot add or concatenate values of type {a.Type}";
+		}
+		else if (operand == "-") {
+			if (parsed.Count < 2)
+				return "Invalid expression";
+			LTVar a = parsed[^2], b = parsed[^1];
+			if (!a.Type.Matches(b.Type))
+				return $"Cannot subtract {a.Type} and {b.Type}";
+			parsed.RemoveAt(parsed.Count-1);
+			parsed.RemoveAt(parsed.Count-1);
+			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_difference", (a.AsInt() ?? 0) - (b.AsInt() ?? 0), container.Namespace, container.Class));
+			}
+			else
+				return $"Cannot subtract values of type {a.Type}";
+		}
+		else if (operand == "*") {
+			if (parsed.Count < 2)
+				return "Invalid expression";
+			LTVar a = parsed[^2], b = parsed[^1];
+			if (!a.Type.Matches(b.Type))
+				return $"Cannot multiply {a.Type} and {b.Type}";
+			parsed.RemoveAt(parsed.Count-1);
+			parsed.RemoveAt(parsed.Count-1);
+			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_product", (a.AsInt() ?? 0) * (b.AsInt() ?? 0), container.Namespace, container.Class));
+			}
+			else
+				return $"Cannot multiply values of type {a.Type}";
+		}
+		else if (operand == "/") {
+			if (parsed.Count < 2)
+				return "Invalid expression";
+			LTVar a = parsed[^2], b = parsed[^1];
+			if (!a.Type.Matches(b.Type))
+				return $"Cannot divide {a.Type} and {b.Type}";
+			parsed.RemoveAt(parsed.Count-1);
+			parsed.RemoveAt(parsed.Count-1);
+			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
+				var bN = b.AsInt();
+				if (bN == null)
+					return "Cannot divide by null";
+				if (bN == 0)
+					return "Cannot divide by zero";
+				parsed.Add(LTVar.SimpleMut(a.Type, "_quotient", (long)((a.AsInt() ?? 0) / bN), container.Namespace, container.Class));
+			}
+			else
+				return $"Cannot multiply values of type {a.Type}";
 		}
 		operand = null;
 		return null;
