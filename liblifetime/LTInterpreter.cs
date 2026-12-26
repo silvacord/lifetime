@@ -126,13 +126,6 @@ public partial class LTInterpreter {
 				continue;
 			}
 
-			switch (ln[0][0]) {
-				case '!':
-					var e = FindAndExecFunc(ln[0][1..], ln.Length > 1 ? ln[1..] : [], ref container);
-					if (e != null && !ThrowError(e, ref container, ref sw))
-						return false;
-					continue;
-			}
 			switch (ln[0]) {
 				// variable definition: let <type> <variable name> <value>
 				case "let":
@@ -245,7 +238,9 @@ public partial class LTInterpreter {
 					container.tryingForError = true;
 					break;
 				default:
-					if (!ThrowError($"Invalid keyword: {ln[0]}", ref container, ref sw))
+					// perhaps the entire line is an expression
+					(var exprVars, var exprErr) = ParseFuncArgs(ln, ref container);
+					if (exprErr != null && !ThrowError(exprErr, ref container, ref sw))
 						return false;
 					break;
 			}
@@ -374,11 +369,16 @@ public partial class LTInterpreter {
 	public static (List<LTVar> Vars, LTError? Error) ParseFuncArgs(string[] args, ref LTRuntimeContainer container) {
 		List<LTVar> parsed = [];
 		string? listItems = null;
+		string? operand = null;
 		bool doingString = false;
 		bool terminatedStrProperly = false;
 		foreach ((string arg, int i) in args.Select((a, b) => (a, b))) {
 			if (DebugMode) Console.WriteLine($"ParseFuncArgs: parsing {arg} - listItems = '{listItems}', doingString = {doingString}");
-			if (arg[0] == '[') {
+			if (arg == "<-") {
+				operand = arg;
+				continue;
+			}
+			else if (arg[0] == '[') {
 				if (listItems == null) {
 					parsed.Add(LTVar.SimpleBlank(new(LTVarType.list, []), "arg" + parsed.Count, container.Namespace, container.Class, true));
 					listItems = "";
@@ -398,7 +398,6 @@ public partial class LTInterpreter {
 				continue;
 			}
 			else if (arg[0] == '$') {
-				// dumb ass hack
 				string ns = container.Namespace;
 				string c = container.Class;
 
@@ -410,7 +409,8 @@ public partial class LTInterpreter {
 				string[] s1 = s0.Split("::");
 				if (s1.Length != 2) {
 					if (container.Vars.TryGetValue(ns, c, arg[1..], out var v)) {
-						parsed.Add(v);
+						if (operand != null) MergeLastInVarListWithOp(ref parsed, v, operand);
+						else parsed.Add(v);
 						v.OnValueGet?.Invoke();
 						terminatedStrProperly = true;
 						continue;
@@ -494,8 +494,32 @@ public partial class LTInterpreter {
 		if (parsed.Count != 0 && !terminatedStrProperly && parsed[^1].Type.Primary == LTVarType.str) {
 			return (parsed, "Unterminated string");
 		}
+		if (operand == "<-") {
+			if (parsed.Count != 2)
+				return (parsed, "Invalid expression");
+			var v2 = parsed[0];
+			if (v2 != null)
+				for (int inx = 0; inx < container.Vars.Count; inx++) {
+					var v = container.Vars[inx];
+					if (v.Name == v2.Name && v.Class == v2.Class && v.Namespace == v2.Namespace) {
+						container.Vars[inx].val = parsed[1].val;
+						break;
+					}
+				}
+		}
 		if (DebugMode) Console.WriteLine("ParseFuncArgs: parsed " + parsed.Count + " args");
 		return (parsed, null);
+	}
+	public static LTError? MergeLastInVarListWithOp(ref List<LTVar> vars, LTVar rhs, string operand) {
+		switch (operand) {
+			case "<-": {
+				if (!rhs.Type.Matches(vars[^1].Type))
+					return $"Type mismatch in assign expression (left hand side is {vars[^1].Type}, right hand side is {rhs.Type})";
+				vars[^1].val = rhs.val;
+				break;
+			}
+		}
+		return null;
 	}
 
 	// todo: this function relies heavily on linq-based syntactical sugar, no idea if that's a good thing or not
