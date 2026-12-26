@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace Kitbox.Lifetime;
 
@@ -361,6 +362,9 @@ public partial class LTInterpreter {
 		// fill nongiven args with null: breaking change!
 		for (int i = args2.Count; i < func.AcceptsArgs; i++)
 			args2.Add(LTVar.SimpleBlank(func.AcceptedArgs[i].type, "_arg" + i, container.Namespace, container.Class));
+		for (int i = 0; i < args2.Count && i < func.AcceptsArgs; i++)
+			if (!args2[i].Type.Matches(func.AcceptedArgs[i].type))
+				return $"Type mismatch in argument #{i+1} (expected {func.AcceptedArgs[i].type}, got {args2[i].Type})";
 
 		var (v, e2) = func.Call(ref container, new(args2));
 		container.LastReturnedValue = v;
@@ -372,9 +376,10 @@ public partial class LTInterpreter {
 		string? operand = null;
 		bool doingString = false;
 		bool terminatedStrProperly = false;
+		LTError? opCErr = null;
 		foreach ((string arg, int i) in args.Select((a, b) => (a, b))) {
 			if (DebugMode) Console.WriteLine($"ParseFuncArgs: parsing {arg} - listItems = '{listItems}', doingString = {doingString}");
-			if (arg == "<-") {
+			if (arg == "<-" || arg == "+") {
 				operand = arg;
 				continue;
 			}
@@ -395,6 +400,8 @@ public partial class LTInterpreter {
 				}
 				else s = arg.Length > 1 ? arg[1..] : "";
 				parsed.Add(LTVar.SimpleMut(LTVarType.str, "arg" + parsed.Count, s, container.Namespace, container.Class));
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				if (opCErr != null) return (parsed, opCErr);
 				continue;
 			}
 			else if (arg[0] == '$') {
@@ -422,6 +429,8 @@ public partial class LTInterpreter {
 
 				if (container.Vars.TryGetValue(ns, c, arg[1..], out var v2)) {
 					parsed.Add(v2);
+					opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+					if (opCErr != null) return (parsed, opCErr);
 					terminatedStrProperly = true;
 				}
 				else return ([], $"Referenced variable not found: {arg}");
@@ -431,7 +440,8 @@ public partial class LTInterpreter {
 			else if (arg[0] == '!') {
 				var e = FindAndExecFunc(arg[1..], args.Length >= i ? args[(i+1)..] : [], ref container);
 				parsed.Add(container.LastReturnedValue!); // todo: scary to put a bang there
-				return (parsed, e);
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				return (parsed, opCErr ?? e);
 			}
 			else if (DebugMode && !doingString)
 				Console.WriteLine($"ParseFuncArgs: unknown arg prefix {arg[0]}, gonna parse differently");
@@ -469,6 +479,8 @@ public partial class LTInterpreter {
 					if (determinedInnerType != null)
 						parsed[^1].Type.Inner = [determinedInnerType];
 					listItems = null;
+					opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+					return (parsed, opCErr);
 				}
 				else listItems += arg + " ";
 			}
@@ -481,34 +493,65 @@ public partial class LTInterpreter {
 				}
 				else parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg);
 			}
-			else if (int.TryParse(arg, out int n))
+			else if (int.TryParse(arg, out int n)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.i32, "arg" + parsed.Count, n, container.Namespace, container.Class));
-			else if (bool.TryParse(arg, out bool b))
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				if (opCErr != null) return (parsed, opCErr);
+			}
+			else if (bool.TryParse(arg, out bool b)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.boolean, "arg" + parsed.Count, b, container.Namespace, container.Class));
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				if (opCErr != null) return (parsed, opCErr);
+			}
 			else {
 				LogWarning($"Unable to parse {arg} as a str, returning it as an obj", ref container);
 				parsed.Add(LTVar.SimpleMut(LTVarType.obj, "arg" + parsed.Count, arg, container.Namespace, container.Class));
+				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
+				if (opCErr != null) return (parsed, opCErr);
 			}
 		}
 			
 		if (parsed.Count != 0 && !terminatedStrProperly && parsed[^1].Type.Primary == LTVarType.str) {
 			return (parsed, "Unterminated string");
 		}
+		if (DebugMode) Console.WriteLine("ParseFuncArgs: parsed " + parsed.Count + " args");
+		return (parsed, null);
+	}
+	public static LTError? PFAOpCheck(ref List<LTVar> parsed, ref string? operand, ref LTRuntimeContainer container) {
 		if (operand == "<-") {
-			if (parsed.Count != 2)
-				return (parsed, "Invalid expression");
-			var v2 = parsed[0];
+			if (parsed.Count < 2)
+				return "Invalid expression";
+			var v2 = parsed[^2];
 			if (v2 != null)
 				for (int inx = 0; inx < container.Vars.Count; inx++) {
 					var v = container.Vars[inx];
 					if (v.Name == v2.Name && v.Class == v2.Class && v.Namespace == v2.Namespace) {
-						container.Vars[inx].val = parsed[1].val;
+						container.Vars[inx].val = parsed[^1].val;
 						break;
 					}
 				}
 		}
-		if (DebugMode) Console.WriteLine("ParseFuncArgs: parsed " + parsed.Count + " args");
-		return (parsed, null);
+		else if (operand == "+") {
+			if (parsed.Count < 2)
+				return "Invalid expression";
+			LTVar a = parsed[^2], b = parsed[^1];
+			if (!a.Type.Matches(b.Type))
+				return $"Cannot add or concatenate {a.Type} and {b.Type}";
+			parsed.RemoveAt(parsed.Count-1);
+			parsed.RemoveAt(parsed.Count-1);
+			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_sum", (a.AsInt() ?? 0) + (b.AsInt() ?? 0), container.Namespace, container.Class));
+			}
+			else if (a.Type.Primary == LTVarType.str) {
+				if (a.IsNull || b.IsNull)
+					return "Cannot concatenate a null value";
+				parsed.Add(LTVar.SimpleMut(a.Type, "_concatenated", a.AsStr()! + b.AsStr()!, container.Namespace, container.Class));
+			}
+			else
+				return $"Cannot add or concatenate values of type {a.Type}";
+		}
+		operand = null;
+		return null;
 	}
 	public static LTError? MergeLastInVarListWithOp(ref List<LTVar> vars, LTVar rhs, string operand) {
 		switch (operand) {

@@ -23,6 +23,8 @@ public partial class LTInterpreter {
 				list.PushStr(s);
 			return (list, null);
 		}
+		internal static (LTVar?, LTError?) sys_tools_int32_to_str(ref LTRuntimeContainer c, LTVarCollection a)
+			=> (LTVar.SimpleMut(LTVarType.str, "_num", (a[0].AsInt() ?? 0).ToString(), "sys", "tools"), null);
 		
 		internal static (LTVar?, LTError?) sys_dev_bindns(ref LTRuntimeContainer c, LTVarCollection a) {
 			c.bindedNamespaces.Add(a[0].AsStr());
@@ -122,6 +124,7 @@ public partial class LTInterpreter {
 		// class: !sys->tools
 		new("is_null", "sys", "tools", LTVarType.boolean, LTVarAccess.Public, [(LTVarType.obj, "object")], false, _.sys_tools_is_null),
 		new("split_str", "sys", "tools", new(LTVarType.list, [LTVarType.str]), LTVarAccess.Public, [(LTVarType.str, "string"), (LTVarType.str, "separator")], false, _.sys_tools_split_str),
+		new("int32_to_str", "sys", "tools", LTVarType.str, LTVarAccess.Public, [(LTVarType.i32, "number")], false, _.sys_tools_int32_to_str),
 		//new("create_array", "sys", "tools", [LTVarType.obj], LTVarAccess.Public, [], true, _.sys_tools_split_str),
 		// class: !sys->dev
 		new("bindns", "sys", "dev", LTVarType.obj, LTVarAccess.Public, [(LTVarType.str, "namespace")], false, _.sys_dev_bindns),
