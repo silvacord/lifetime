@@ -40,7 +40,7 @@ public class LTVarTypeComplex {
 }
 
 public enum LTVarAccess { Public, Private }
-public interface ILifetimeVar : ICloneable {
+public interface ILifetimeVar {
 	public string Name { get; set; }
 	public string Namespace { get; set; }
 	public string Class { get; set; }
@@ -125,6 +125,11 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 		v.AssignUInt(value);
 		return v;
 	}
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, double value, string _namespace, string _class) {
+		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
+		v.AssignFloat(value);
+		return v;
+	}
 	public static LTVar SimpleMut(LTVarTypeComplex type, string name, bool value, string _namespace, string _class) {
 		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
 		v.AssignBool(value);
@@ -142,6 +147,11 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 		return v;
 	}
 	public static LTVar SimpleConst(LTVarTypeComplex type, string name, ulong value, string _namespace, string _class) {
+		LTVar v = SimpleMut(type, name, value, _namespace, _class);
+		v.Constant = true;
+		return v;
+	}
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, float value, string _namespace, string _class) {
 		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
@@ -235,6 +245,4 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 	public void PushVar(LTVar v) => val.valueList.Add(v.val);
 
 	public void PopAt(int index) => val.valueList.RemoveAt(index);
-
-	public object Clone() => MemberwiseClone();
 }

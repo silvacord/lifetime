@@ -499,7 +499,7 @@ public partial class LTInterpreter {
 				if (opCErr != null) return (parsed, opCErr);
 			}
 			else if (double.TryParse(arg, CultureInfo.InvariantCulture, out double d)) {
-				parsed.Add(LTVar.SimpleMut(LTVarType.f64, "arg" + parsed.Count, n, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.f64, "arg" + parsed.Count, d, container.Namespace, container.Class));
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
 				if (opCErr != null) return (parsed, opCErr);
 			}
@@ -547,6 +547,9 @@ public partial class LTInterpreter {
 			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
 				parsed.Add(LTVar.SimpleMut(a.Type, "_sum", (a.AsInt() ?? 0) + (b.AsInt() ?? 0), container.Namespace, container.Class));
 			}
+			else if (a.Type.Primary == LTVarType.f32 || a.Type.Primary == LTVarType.f64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_sum", (a.AsFloat() ?? 0.0) + (b.AsFloat() ?? 0.0), container.Namespace, container.Class));
+			}
 			else if (a.Type.Primary == LTVarType.str) {
 				if (a.IsNull || b.IsNull)
 					return "Cannot concatenate a null value";
@@ -566,6 +569,9 @@ public partial class LTInterpreter {
 			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
 				parsed.Add(LTVar.SimpleMut(a.Type, "_difference", (a.AsInt() ?? 0) - (b.AsInt() ?? 0), container.Namespace, container.Class));
 			}
+			else if (a.Type.Primary == LTVarType.f32 || a.Type.Primary == LTVarType.f64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_difference", (a.AsFloat() ?? 0.0) - (b.AsFloat() ?? 0.0), container.Namespace, container.Class));
+			}
 			else
 				return $"Cannot subtract values of type {a.Type}";
 		}
@@ -579,6 +585,9 @@ public partial class LTInterpreter {
 			parsed.RemoveAt(parsed.Count-1);
 			if (a.Type.Primary >= LTVarType.i8 && a.Type.Primary <= LTVarType.u64) {
 				parsed.Add(LTVar.SimpleMut(a.Type, "_product", (a.AsInt() ?? 0) * (b.AsInt() ?? 0), container.Namespace, container.Class));
+			}
+			else if (a.Type.Primary == LTVarType.f32 || a.Type.Primary == LTVarType.f64) {
+				parsed.Add(LTVar.SimpleMut(a.Type, "_product", (a.AsFloat() ?? 0.0) * (b.AsFloat() ?? 0.0), container.Namespace, container.Class));
 			}
 			else
 				return $"Cannot multiply values of type {a.Type}";
@@ -598,6 +607,14 @@ public partial class LTInterpreter {
 				if (bN == 0)
 					return "Cannot divide by zero";
 				parsed.Add(LTVar.SimpleMut(a.Type, "_quotient", (long)((a.AsInt() ?? 0) / bN), container.Namespace, container.Class));
+			}
+			else if (a.Type.Primary == LTVarType.f32 || a.Type.Primary == LTVarType.f64) {
+				var bF = b.AsFloat();
+				if (bF == null)
+					return "Cannot divide by null";
+				if (bF == 0)
+					return "Cannot divide by zero";
+				parsed.Add(LTVar.SimpleMut(a.Type, "_quotient", (double)((a.AsFloat() ?? 0.0) / bF), container.Namespace, container.Class));
 			}
 			else
 				return $"Cannot multiply values of type {a.Type}";

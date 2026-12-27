@@ -51,8 +51,6 @@ public class LTInternalFunc(
 	public void PushBool(bool b) {}
 	public void PushNull() {}
 	public void PopAt(int index) {}
-
-	public object Clone() => MemberwiseClone();
 }
 public class LTDefinedFunc : LTInternalFunc {
 	public (List<string>, List<(int, string)>) SourceCode { get; set; }
