@@ -480,7 +480,7 @@ public partial class LTInterpreter {
 						parsed[^1].Type.Inner = [determinedInnerType];
 					listItems = null;
 					opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
-					return (parsed, opCErr);
+					if (opCErr != null) return (parsed, opCErr);
 				}
 				else listItems += arg + " ";
 			}
