@@ -134,6 +134,23 @@ public partial class LTInterpreter {
 				return (null, "Cannot take the tangent of null");
 			return (LTVar.SimpleConst(LTVarType.f64, "_tg", Math.Tan((double)angle), "sys", "math"), null);
 		}
+		internal static (LTVar?, LTError?) sys_math_sqrt(ref LTRuntimeContainer c, LTVarCollection a) {
+			double? num = a[0].AsFloat();
+			if (num == null)
+				return (null, "Cannot take the square root of null");
+			if (num < 0)
+				return (null, "Number cannot be negative");
+			return (LTVar.SimpleConst(LTVarType.f64, "_sqrt", Math.Sqrt((double)num), "sys", "math"), null);
+		}
+		internal static (LTVar?, LTError?) sys_math_pow(ref LTRuntimeContainer c, LTVarCollection a) {
+			double? bottom = a[0].AsFloat();
+			double? top = a[1].AsFloat();
+			if (bottom == null)
+				return (null, "Bottom value cannot be null");
+			if (top == null)
+				return (null, "Top value cannot be null");
+			return (LTVar.SimpleConst(LTVarType.f64, "_pow", Math.Pow((double)bottom, (double)top), "sys", "math"), null);
+		}
 	}
 	public static LTRuntimeContainer DefaultContainer() => LTRuntimeContainer.Create([
 		// class: !sys->io
@@ -169,5 +186,7 @@ public partial class LTInterpreter {
 		new("sin", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_sin),
 		new("cos", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_cos),
 		new("tg", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_tg),
+		new("sqrt", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "num")], false, _.sys_math_sqrt),
+		new("pow", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "bottom"), (LTVarType.f64, "top")], false, _.sys_math_pow),
 	], []);
 }
