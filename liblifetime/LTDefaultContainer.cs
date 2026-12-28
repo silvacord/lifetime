@@ -104,16 +104,35 @@ public partial class LTInterpreter {
 			=> (LTVar.SimpleConst(LTVarType.str, "_ver", LTInfo.Version, "sys", "rt"), null);
 		
 		internal static (LTVar?, LTError?) sys_error_get_message(ref LTRuntimeContainer c, LTVarCollection a) {
-			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
+			if (c.caughtError == null) return (null, "Function called outside of catch statement");
 			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Message, "sys", "error"), null);
 		}
 		internal static (LTVar?, LTError?) sys_error_get_line_num(ref LTRuntimeContainer c, LTVarCollection a) {
-			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
+			if (c.caughtError == null) return (null, "Function called outside of catch statement");
 			return (LTVar.SimpleConst(LTVarType.i32, "_msg", c.caughtError.Line.Number, "sys", "error"), null);
 		}
 		internal static (LTVar?, LTError?) sys_error_get_line_content(ref LTRuntimeContainer c, LTVarCollection a) {
-			if (c.caughtError == null) return (null, "Function called outside of catch statement"); 
+			if (c.caughtError == null) return (null, "Function called outside of catch statement");
 			return (LTVar.SimpleConst(LTVarType.str, "_msg", c.caughtError.Line.Content, "sys", "error"), null);
+		}
+		
+		internal static (LTVar?, LTError?) sys_math_sin(ref LTRuntimeContainer c, LTVarCollection a) {
+			double? angle = a[0].AsFloat();
+			if (angle == null)
+				return (null, "Cannot take the sine of null");
+			return (LTVar.SimpleConst(LTVarType.f64, "_sin", Math.Sin((double)angle), "sys", "math"), null);
+		}
+		internal static (LTVar?, LTError?) sys_math_cos(ref LTRuntimeContainer c, LTVarCollection a) {
+			double? angle = a[0].AsFloat();
+			if (angle == null)
+				return (null, "Cannot take the cosine of null");
+			return (LTVar.SimpleConst(LTVarType.f64, "_cos", Math.Cos((double)angle), "sys", "math"), null);
+		}
+		internal static (LTVar?, LTError?) sys_math_tg(ref LTRuntimeContainer c, LTVarCollection a) {
+			double? angle = a[0].AsFloat();
+			if (angle == null)
+				return (null, "Cannot take the tangent of null");
+			return (LTVar.SimpleConst(LTVarType.f64, "_tg", Math.Tan((double)angle), "sys", "math"), null);
 		}
 	}
 	public static LTRuntimeContainer DefaultContainer() => LTRuntimeContainer.Create([
@@ -146,5 +165,9 @@ public partial class LTInterpreter {
 		new("get_message", "sys", "error", LTVarType.str, LTVarAccess.Public, [], false, _.sys_error_get_message),
 		new("get_line_num", "sys", "error", LTVarType.i32, LTVarAccess.Public, [], false, _.sys_error_get_line_num),
 		new("get_line_content", "sys", "error", LTVarType.str, LTVarAccess.Public, [], false, _.sys_error_get_line_content),
+		// class: !sys->math
+		new("sin", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_sin),
+		new("cos", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_cos),
+		new("tg", "sys", "math", LTVarType.f64, LTVarAccess.Public, [(LTVarType.f64, "angle")], false, _.sys_math_tg),
 	], []);
 }

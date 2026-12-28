@@ -151,7 +151,7 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 		v.Constant = true;
 		return v;
 	}
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, float value, string _namespace, string _class) {
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, double value, string _namespace, string _class) {
 		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
