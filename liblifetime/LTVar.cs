@@ -50,46 +50,47 @@ public interface ILifetimeVar {
 	public LTVarAccess Access { get; init; }
 	public Action? OnValueGet { get; set; }
 	public Action? OnValueSet { get; set; }
-	public long? AsInt(int index = -1);
-	public ulong? AsUInt(int index = -1);
-	public double? AsFloat(int index = -1);
-	public string? AsStr(int index = -1);
-	public bool? AsBool(int index = -1);
-	public void AssignInt(long i, int index = -1);
-	public void AssignUInt(ulong u, int index = -1);
-	public void AssignFloat(double d, int index = -1);
-	public void AssignStr(string s, int index = -1);
-	public void AssignBool(bool b, int index = -1);
-	public void AssignNull(int index = -1);
-	public void PushInt(long i);
-	public void PushUInt(ulong u);
-	public void PushFloat(double d);
-	public void PushStr(string s);
-	public void PushBool(bool b);
-	public void PushNull();
-	public void PopAt(int index);
 }
 
 public class LTVar(string name, string varNamespace, string varClass, LTVarTypeComplex varType, bool isConstant, LTVarAccess access) : ILifetimeVar {
-	public class LTVarValue
-	{
-		internal string valueStr = "";
-		internal long valueInt = 0L;
-		internal double valueFloat = 0.0;
-		internal List<LTVarValue> valueList = [];
-		internal bool hasValue = false;
+	public union LTVarValue(string, long, double, List<LTVarValue?>) {
+		public long AsInt() => this is long v ? v : 0;
+		public ulong AsUInt() => (ulong)AsInt();
+		public double AsFloat() => this is double v ? v : 0.0;
+		public string AsStr() => this is string v ? v : "";
+		public LTVarValue? At(int index) => this is List<LTVarValue?> v ? v[index] : throw new InvalidCastException("can't index a nonlist value"); 
+		public void Push(LTVarValue? value) {
+			if (this is List<LTVarValue?> l) l.Add(value);
+		}
+		public void PopAt(int index) {
+			if (this is List<LTVarValue?> l) l.RemoveAt(index);
+		}
 	}
 	public string Name { get; set; } = name;
 	public string Namespace { get; set; } = varNamespace;
 	public string Class { get; set; } = varClass;
 	public LTVarTypeComplex Type { get; set; } = varType;
-	public int CollectionLength => val.valueList.Count;
+	public int CollectionLength => Value switch {
+		List<LTVarValue?> l => l.Count,
+		null => 0,
+		_ => 0
+	};
 	public bool Constant { get; set; } = isConstant;
-	public bool IsNull => !val.hasValue;
+	public bool IsNull => Value == null;
 	public LTVarAccess Access { get; init; } = access;
 	public Action? OnValueGet { get; set; } = null;
 	public Action? OnValueSet { get; set; } = null;
-	internal LTVarValue val = new();
+	public LTVarValue? Value { get; set; } = new();
+	public long? AsInt() => Value?.AsInt();
+	public ulong? AsUInt() => (ulong?)AsInt();
+	public double? AsFloat() => Value?.AsFloat();
+	public string? AsStr() => Value?.AsStr();
+	public LTVarValue? At(int index) => Value?.At(index);
+	public void Push(LTVarValue? v) => Value?.Push(v);
+	public void PopAt(int index) => Value?.PopAt(index);
+
+	public const long BOOL_TRUE = 1;
+	public const long BOOL_FALSE = 0;
 
 	public static string? TypeToStr(LTVarType v)
 		=> v switch {
@@ -110,53 +111,13 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 			_ => null
 		};
 
-	public static LTVar SimpleMut(LTVarTypeComplex type, string name, string value, string _namespace, string _class) {
+	public static LTVar SimpleMut(LTVarTypeComplex type, string name, LTVarValue value, string _namespace, string _class) {
 		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
-		v.AssignStr(value);
-		return v;
-	}
-	public static LTVar SimpleMut(LTVarTypeComplex type, string name, long value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
-		v.AssignInt(value);
-		return v;
-	}
-	public static LTVar SimpleMut(LTVarTypeComplex type, string name, ulong value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
-		v.AssignUInt(value);
-		return v;
-	}
-	public static LTVar SimpleMut(LTVarTypeComplex type, string name, double value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
-		v.AssignFloat(value);
-		return v;
-	}
-	public static LTVar SimpleMut(LTVarTypeComplex type, string name, bool value, string _namespace, string _class) {
-		LTVar v = new(name, _namespace, _class, type, false, LTVarAccess.Public);
-		v.AssignBool(value);
+		v.Value = value;
 		return v;
 	}
 
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, string value, string _namespace, string _class) {
-		LTVar v = SimpleMut(type, name, value, _namespace, _class);
-		v.Constant = true;
-		return v;
-	}
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, long value, string _namespace, string _class) {
-		LTVar v = SimpleMut(type, name, value, _namespace, _class);
-		v.Constant = true;
-		return v;
-	}
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, ulong value, string _namespace, string _class) {
-		LTVar v = SimpleMut(type, name, value, _namespace, _class);
-		v.Constant = true;
-		return v;
-	}
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, double value, string _namespace, string _class) {
-		LTVar v = SimpleMut(type, name, value, _namespace, _class);
-		v.Constant = true;
-		return v;
-	}
-	public static LTVar SimpleConst(LTVarTypeComplex type, string name, bool value, string _namespace, string _class) {
+	public static LTVar SimpleConst(LTVarTypeComplex type, string name, LTVarValue value, string _namespace, string _class) {
 		LTVar v = SimpleMut(type, name, value, _namespace, _class);
 		v.Constant = true;
 		return v;
@@ -165,84 +126,4 @@ public class LTVar(string name, string varNamespace, string varClass, LTVarTypeC
 	public static LTVar SimpleBlank(LTVarTypeComplex type, string name, string _namespace, string _class, bool forceDefaultValue = false) {
 		return new(name, _namespace, _class, type, forceDefaultValue, LTVarAccess.Public);
 	}
-
-	public long? AsInt(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueInt : null) : (IsNull ? null : val.valueInt);
-	public void AssignInt(long i, int index = -1) {
-		if (index != -1) {
-			val.valueList[index].valueInt = i;
-			val.valueList[index].hasValue = true;
-			return;
-		}
-		val.valueInt = i;
-		val.hasValue = true;
-	}
-	public ulong? AsUInt(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? (ulong)val.valueList[index].valueInt : null) : (IsNull ? null : (ulong)val.valueInt);
-	public void AssignUInt(ulong u, int index = -1) {
-		if (index != -1) {
-			val.valueList[index].valueInt = (long)u;
-			val.valueList[index].hasValue = true;
-			return;
-		}
-		val.valueInt = (long)u;
-		val.hasValue = true;
-	}
-	
-	public double? AsFloat(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueFloat : null) : (IsNull ? null : val.valueFloat);
-	public void AssignFloat(double d, int index = -1) {
-		if (index != -1) {
-			val.valueList[index].valueFloat = d;
-			val.valueList[index].hasValue = true;
-			return;
-		}
-		val.valueFloat = d;
-		val.hasValue = true;
-	}
-	public string? AsStr(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueStr : null) : (IsNull ? null : val.valueStr);
-	public void AssignStr(string s, int index = -1) {
-		if (index != -1) {
-			val.valueList[index].valueStr = s;
-			val.valueList[index].hasValue = true;
-			return;
-		}
-		val.valueStr = s;
-		val.hasValue = true;
-	}
-	public bool? AsBool(int index = -1) => index != -1 ? (val.valueList[index].hasValue ? val.valueList[index].valueInt != 0L : null) : (val.valueInt != 0L && val.hasValue);
-	public void AssignBool(bool b, int index = -1) {
-		if (index != -1) {
-			val.valueList[index].valueInt = b ? 1L : 0L;
-			val.valueList[index].hasValue = true;
-			return;
-		}
-		val.valueInt = b ? 1L : 0L;
-		val.hasValue = true;
-	}
-	public void AssignNull(int index = -1) => (index != -1 ? val.valueList[index] : val).hasValue = false;
-
-	public void PushInt(long i) {
-		val.valueList.Add(new() { valueInt = i });
-		val.valueList[^1].hasValue = true;
-	}
-	public void PushUInt(ulong u) {
-		val.valueList.Add(new() { valueInt = (long)u });
-		val.valueList[^1].hasValue = true;
-	}
-	public void PushFloat(double d) {
-		val.valueList.Add(new() { valueFloat = d } );
-		val.valueList[^1].hasValue = true;
-	}
-	public void PushStr(string s) {
-		val.valueList.Add(new() { valueStr = s });
-		val.valueList[^1].hasValue = true;
-	}
-	public void PushBool(bool b) {
-		val.valueList.Add(new() { valueInt = b ? 1L : 0L } );
-		val.valueList[^1].hasValue = true;
-	}
-	public void PushNull() {
-		val.valueList.Add(new());
-	}
-	public void PushVar(LTVar v) => val.valueList.Add(v.val);
-
-	public void PopAt(int index) => val.valueList.RemoveAt(index);
 }

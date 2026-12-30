@@ -186,7 +186,7 @@ public partial class LTInterpreter {
 					if (!Exec([expression], fileName + " (if expression)", ref container))
 						if (!container.IgnoreErrs) return swStop(ref sw, fileName, ref container);
 
-					container.tempIfExpressionResult = container.LastReturnedValue?.AsBool();
+					container.tempIfExpressionResult = container.LastReturnedValue?.AsInt() != LTVar.BOOL_FALSE;
 					container.interpreterStateStack.Add(LTInterpreterState.ParsingIf);
 					break;
 				case "ret":
@@ -474,7 +474,7 @@ public partial class LTInterpreter {
 						determinedInnerType ??= itemList[0].Type;
 						if (!itemList[0].Type.Matches(determinedInnerType))
 							return (parsed, $"Type mismatch in list expression (inner type is {determinedInnerType}, but got {itemList[0].Type})");
-						parsed[^1].PushVar(itemList[0]);
+						parsed[^1].Push(itemList[0].Value);
 					}
 					if (determinedInnerType != null)
 						parsed[^1].Type.Inner = [determinedInnerType];
@@ -487,11 +487,11 @@ public partial class LTInterpreter {
 			else if (doingString) {
 				var end = arg.LastIndexOf('"');
 				if (end != -1) {
-					parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg[..end]);
+					parsed[^1].Value += " " + arg[..end];
 					doingString = false;
 					terminatedStrProperly = true;
 				}
-				else parsed[^1].AssignStr(parsed[^1].AsStr()! + " " + arg);
+				else parsed[^1].Value += " " + arg;
 			}
 			else if (int.TryParse(arg, CultureInfo.InvariantCulture, out int n)) {
 				parsed.Add(LTVar.SimpleMut(LTVarType.i32, "arg" + parsed.Count, n, container.Namespace, container.Class));
@@ -504,7 +504,7 @@ public partial class LTInterpreter {
 				if (opCErr != null) return (parsed, opCErr);
 			}
 			else if (bool.TryParse(arg, out bool b)) {
-				parsed.Add(LTVar.SimpleMut(LTVarType.boolean, "arg" + parsed.Count, b, container.Namespace, container.Class));
+				parsed.Add(LTVar.SimpleMut(LTVarType.boolean, "arg" + parsed.Count, b ? LTVar.BOOL_TRUE : LTVar.BOOL_FALSE, container.Namespace, container.Class));
 				opCErr = PFAOpCheck(ref parsed, ref operand, ref container);
 				if (opCErr != null) return (parsed, opCErr);
 			}
@@ -531,7 +531,7 @@ public partial class LTInterpreter {
 				for (int inx = 0; inx < container.Vars.Count; inx++) {
 					var v = container.Vars[inx];
 					if (v.Name == v2.Name && v.Class == v2.Class && v.Namespace == v2.Namespace) {
-						container.Vars[inx].val = parsed[^1].val;
+						container.Vars[inx].Value = parsed[^1].Value;
 						break;
 					}
 				}
@@ -627,7 +627,7 @@ public partial class LTInterpreter {
 			case "<-": {
 				if (!rhs.Type.Matches(vars[^1].Type))
 					return $"Type mismatch in assign expression (left hand side is {vars[^1].Type}, right hand side is {rhs.Type})";
-				vars[^1].val = rhs.val;
+				vars[^1].Value = rhs.Value;
 				break;
 			}
 		}

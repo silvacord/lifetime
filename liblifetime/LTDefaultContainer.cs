@@ -13,14 +13,14 @@ public partial class LTInterpreter {
 			=> (LTVar.SimpleMut(LTVarType.str, "_answer", c.InputHandler(a[0].AsStr()), "sys", "io"), null);
 
 		internal static (LTVar?, LTError?) sys_tools_is_null(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_ret", a[0].IsNull, "sys", "tools"), null);
+			=> (LTVar.SimpleConst(LTVarType.boolean, "_ret", a[0].IsNull ? LTVar.BOOL_TRUE : LTVar.BOOL_FALSE, "sys", "tools"), null);
 		internal static (LTVar?, LTError?) sys_tools_split_str(ref LTRuntimeContainer c, LTVarCollection a) {
 			var str = a[0].AsStr();
 			var separator = a[1].AsStr();
 			var list = LTVar.SimpleBlank(new(LTVarType.list, [LTVarType.str]), "_list", "sys", "tools", true);
 			if (str == null || separator == null) return (list, null);
 			foreach (var s in str.Split(separator))
-				list.PushStr(s);
+				list.Push(s);
 			return (list, null);
 		}
 		internal static (LTVar?, LTError?) sys_tools_int32_to_str(ref LTRuntimeContainer c, LTVarCollection a)
@@ -87,16 +87,16 @@ public partial class LTInterpreter {
 				return (null, $"Directory '{a[0].AsStr()}' does not exist");
 			var list = LTVar.SimpleBlank(new(LTVarType.list, [LTVarType.str]), "_files", "sys", "fl", true);
 			foreach (var f in Directory.EnumerateFiles(a[0].AsStr()))
-				list.PushStr(Path.GetFileName(f));
+				list.Push(Path.GetFileName(f));
 			return (list, null);
 		}
 		
 		internal static (LTVar?, LTError?) sys_test_ret_true(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", true, "sys", "test"), null);
+			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", LTVar.BOOL_TRUE, "sys", "test"), null);
 		internal static (LTVar?, LTError?) sys_test_ret_false(ref LTRuntimeContainer c, LTVarCollection a)
-			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", false, "sys", "test"), null);
+			=> (LTVar.SimpleConst(LTVarType.boolean, "_v", LTVar.BOOL_FALSE, "sys", "test"), null);
 		internal static (LTVar?, LTError?) sys_test_print_line_arr(ref LTRuntimeContainer c, LTVarCollection a) {
-			for (int i = 0; i < a[0].CollectionLength; i++) LogMsg(a[0].AsStr(i), ref c, true);
+			for (int i = 0; i < a[0].CollectionLength; i++) LogMsg(a[0].At(i)?.AsStr(), ref c, true);
 			return (null, null);
 		}
 
