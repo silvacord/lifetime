@@ -41,27 +41,17 @@ if !sys->tools::is_null $my_string then
 end
 ```
 ### `!sys->tools::split_str`
-Splits a string into a string array.
+Splits a string into a string list.
 #### Arguments
 * str string - The string to split.
 * str separator - The string separator.
-#### Returns (`str_array`)
-The string array.
+#### Returns (`list[str]`)
+The string list.
 #### Example
 ```
 let str my_string ":3 :3 :3 :3 :3 :3 :3 :3"
-let str_array array !sys->tools::split_str $my_string
+let list[str] array !sys->tools::split_str $my_string
 !sys->test::print_line_arr $array
-```
-### `!sys->tools::create_array`
-Creates a string array with the specified strings.
-#### Arguments (argument count is ignored) (none)
-#### Returns (`obj`)
-The string array.
-#### Example
-```
-let obj my_array !sys->tools::create_array "meow" "mrrp" "mrrow"
-!sys->test::print_line_arr $my_array
 ```
 ## Class `sys->dev`
 ### `!sys->dev::bindns`
@@ -145,8 +135,8 @@ let int32 hFile = !sys->fl::open_r "myfile.txt"
 Gets all files in a directory.
 #### Arguments
 * str path - The path to the directory
-#### Returns (`obj`)
-An array containing all the file names of the directory.
+#### Returns (`list[str]`)
+A list containing all the file names of the directory.
 #### Example
 ```
 !sys->test::print_line_arr !sys->fl::enum_dir "mydir"
@@ -161,9 +151,9 @@ The boolean value true.
 #### Returns (`bool`)
 The boolean value false.
 ### `!sys->test::print_line_arr`
-Prints the specified string array on individual lines.
+Prints each element of the specified string list on individual lines.
 #### Arguments
-* obj arr - The string array.
+* list\[str] arr - The string list.
 ## Class `sys->rt`
 ### `!sys->rt::lt_ver`
 Returns the current Lifetime runtime version.
