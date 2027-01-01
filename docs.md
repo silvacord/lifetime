@@ -114,7 +114,7 @@ Opens a file for reading and writing.
 #### Arguments
 * str filename - The file name.
 #### Returns (`int32`)
-
+A handle index for the file.
 #### Example
 ```
 let int32 hFile = !sys->fl::open_rw "myfile.txt"
@@ -153,12 +153,10 @@ An array containing all the file names of the directory.
 ```
 ## Class `sys->test`
 ### `!sys->test::ret_true`
-Returns true.
 #### Arguments (none)
 #### Returns (`bool`)
 The boolean value true.
 ### `!sys->test::ret_false`
-Returns false.
 #### Arguments (none)
 #### Returns (`bool`)
 The boolean value false.
@@ -179,17 +177,41 @@ The current Lifetime runtime version, for example "0.7.0 (beta)".
 ```
 ## Class `sys->error`
 ### `!sys->error::get_message`
-Gets the error message of the last caught error.
 #### Arguments (none)
 #### Returns (`str`)
-The error message.
+The error message of the last caught error.
 ### `!sys->error::get_line_num`
-Gets the line number of where the last caught error occured.
 #### Arguments (none)
 #### Returns (`int32`)
-The line number.
+The line number of where the last caught error occured.
 ### `!sys->error::get_line_content`
-Gets the content of the line of where the last caught error occured.
 #### Arguments (none)
 #### Returns (`str`)
-The line content.
+The line content of the line of where the last caught error occured.
+## Class `sys->math`
+### `!sys->math::sin`
+#### Arguments
+* float64 angle - The angle in radians.
+#### Returns
+The sine of the specified angle.
+### `!sys->math::cos`
+#### Arguments
+* float64 angle - The angle in radians.
+#### Returns
+The cosine of the specified angle.
+### `!sys->math::tg`
+#### Arguments
+* float64 angle - The angle in radians.
+#### Returns
+The tangent of the specified angle.
+### `!sys->math::sqrt`
+#### Arguments
+* float64 num
+#### Returns
+The square root of the specified number.
+### `!sys->math::pow`
+#### Arguments
+* float64 bottom
+* float64 top
+#### Returns
+The number `bottom` raised to the specified power `top`.
